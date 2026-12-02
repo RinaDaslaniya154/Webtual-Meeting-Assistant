@@ -702,6 +702,89 @@ class GraphService {
       notes: cleanNotes,
     };
   }
+
+  async getRecentEmails(userEmail, top = 20) {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+
+    if (!this.isConfigured) {
+      return {
+        mode: 'demo',
+        emails: [
+          {
+            id: 'demo-mail-1',
+            subject: 'Action Required: Upload Required Documents for Ln-103',
+            fromName: 'Urvashi Kamani',
+            fromEmail: 'urvashi.kamani@webtual.com',
+            receivedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+            receivedLabel: '10:15 AM',
+            importance: 'high',
+            isRead: false,
+            isDirectTo: true,
+            preview: 'You were requested to upload required documents for Application ID: Ln-103. Please complete this today.',
+            webLink: 'https://outlook.office.com/mail/',
+          },
+          {
+            id: 'demo-mail-2',
+            subject: 'Your Product Brochure & Sales Kit - CloudScale Solutions',
+            fromName: 'CloudScale Sales AI',
+            fromEmail: 'sales@cloudscale.example.com',
+            receivedAt: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
+            receivedLabel: 'Yesterday',
+            importance: 'normal',
+            isRead: true,
+            isDirectTo: true,
+            preview: 'Attached is the product catalog and pricing guide for AI and Dynamics 365 solutions for client review.',
+            webLink: 'https://outlook.office.com/mail/',
+          },
+          {
+            id: 'demo-mail-3',
+            subject: 'Q4 Sprint Review Notes & Deployment Timeline',
+            fromName: 'Bhargav Mistri',
+            fromEmail: 'BMistri@webtual.com',
+            receivedAt: new Date(Date.now() - 28 * 60 * 60 * 1000).toISOString(),
+            receivedLabel: 'Yesterday',
+            importance: 'normal',
+            isRead: true,
+            isDirectTo: false,
+            preview: 'Shared sprint review action items and deployment timeline for this week.',
+            webLink: 'https://outlook.office.com/mail/',
+          },
+        ],
+      };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}` };
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/mailFolders/inbox/messages?$top=${top}&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,importance,isRead,bodyPreview,webLink,toRecipients`;
+    const res = await axios.get(url, { headers });
+    const todayStr = this.getDateString(0);
+    const yesterdayStr = this.getDateString(-1);
+
+    const emails = (res.data.value || []).map((m) => {
+      const dt = m.receivedDateTime || new Date().toISOString();
+      const istDate = new Date(new Date(dt).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+      const timeStr = this.formatTimeIst(dt);
+      const receivedLabel =
+        istDate === todayStr ? timeStr : istDate === yesterdayStr ? 'Yesterday' : `${istDate}`;
+
+      const toList = (m.toRecipients || []).map((r) => (r.emailAddress?.address || '').toLowerCase());
+      return {
+        id: m.id,
+        subject: m.subject || '(No Subject)',
+        fromName: m.from?.emailAddress?.name || m.from?.emailAddress?.address || 'Unknown',
+        fromEmail: m.from?.emailAddress?.address || '',
+        receivedAt: dt,
+        receivedLabel,
+        importance: String(m.importance || 'normal').toLowerCase(),
+        isRead: Boolean(m.isRead),
+        isDirectTo: toList.includes(targetEmail.toLowerCase()),
+        preview: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 320),
+        webLink: m.webLink || 'https://outlook.office.com/mail/',
+      };
+    });
+
+    return { mode: 'live', emails };
+  }
 }
 
 module.exports = new GraphService();

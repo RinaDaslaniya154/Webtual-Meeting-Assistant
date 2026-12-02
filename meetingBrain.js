@@ -494,6 +494,101 @@ Rules:
     }
     throw new Error('Could not transcribe audio');
   }
+
+  _ruleClassifyEmail(mail) {
+    const text = `${mail.subject} ${mail.preview}`.toLowerCase();
+    let priority = 'Low';
+    let badge = 'Meeting Follow-up';
+
+    if (
+      mail.importance === 'high' ||
+      /\b(action required|urgent|asap|upload|deadline|approval|approve|invoice|payment|eod|overdue|escalat)\b/.test(text)
+    ) {
+      priority = 'High';
+      badge = 'Action Needed';
+    } else if (
+      mail.isDirectTo ||
+      /\b(brochure|sales|client|proposal|quote|pricing|lead|demo|contract|inquiry)\b/.test(text)
+    ) {
+      priority = 'Medium';
+      badge = /\b(sprint|meeting|notes|minutes|review|agenda)\b/.test(text) ? 'Meeting Follow-up' : 'Client / Sales';
+    }
+
+    return {
+      id: mail.id,
+      title: mail.subject.replace(/^(action required:|re:|fw:|fwd:)\s*/i, '').slice(0, 60),
+      priority,
+      badge,
+      senderName: mail.fromName,
+      senderEmail: mail.fromEmail,
+      receivedLabel: mail.receivedLabel,
+      subject: mail.subject,
+      keyPoint: mail.preview || mail.subject,
+      webLink: mail.webLink,
+    };
+  }
+
+  async summarizeImportantEmails(userEmail) {
+    const { mode, emails } = await graphService.getRecentEmails(userEmail, 20);
+    if (!emails.length) return { mode, items: [] };
+
+    if (this.isGemini) {
+      try {
+        const compact = emails.slice(0, 15).map((e, i) => ({
+          idx: i,
+          from: `${e.fromName} <${e.fromEmail}>`,
+          subject: e.subject,
+          importance: e.importance,
+          isDirectTo: e.isDirectTo,
+          preview: e.preview,
+        }));
+        const prompt = `You are an executive assistant. From these inbox emails, pick up to 5 most important emails and return ONLY a valid JSON array (no markdown):
+[{"idx":0,"title":"Short 3-6 word title","priority":"High|Medium|Low","badge":"Action Needed|Client / Sales|Meeting Follow-up|FYI","keyPoint":"1-2 crisp sentences explaining why it matters or action needed"}]
+
+Emails:
+${JSON.stringify(compact)}`;
+
+        const model = this.genAI.getGenerativeModel({ model: this.modelName });
+        const result = await Promise.race([
+          model.generateContent(prompt),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 6000)),
+        ]);
+        const raw = (result.response.text() || '').replace(/```json|```/gi, '').trim();
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) {
+          const rank = { High: 0, Medium: 1, Low: 2 };
+          const items = parsed
+            .filter((p) => emails[p.idx])
+            .map((p) => {
+              const m = emails[p.idx];
+              return {
+                id: m.id,
+                title: p.title || m.subject,
+                priority: ['High', 'Medium', 'Low'].includes(p.priority) ? p.priority : 'Medium',
+                badge: p.badge || 'Action Needed',
+                senderName: m.fromName,
+                senderEmail: m.fromEmail,
+                receivedLabel: m.receivedLabel,
+                subject: m.subject,
+                keyPoint: p.keyPoint || m.preview,
+                webLink: m.webLink,
+              };
+            })
+            .sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2));
+          return { mode, items };
+        }
+      } catch (err) {
+        console.warn('Email AI summary fallback:', err.message);
+      }
+    }
+
+    const rank = { High: 0, Medium: 1, Low: 2 };
+    const items = emails
+      .map((m) => this._ruleClassifyEmail(m))
+      .sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2))
+      .slice(0, 5);
+    return { mode, items };
+  }
 }
 
 module.exports = new MeetingBrain();

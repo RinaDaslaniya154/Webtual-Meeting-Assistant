@@ -139,6 +139,21 @@ app.post('/api/chat-stream', async (req, res) => {
   }
 });
 
+app.get('/api/email-summary', async (req, res) => {
+  try {
+    const userEmail = req.query.userEmail || graphService.defaultOrganizer;
+    const data = await meetingBrain.summarizeImportantEmails(userEmail);
+    res.json({ success: true, ...data });
+  } catch (err) {
+    const status = err.response?.status || 500;
+    const msg =
+      status === 403 || status === 401
+        ? 'Mail.Read Admin Consent is pending in Azure Entra ID for Webtual-Meeting-Assistant. Please ask your CEO/Admin to grant Mail.Read permission.'
+        : err.response?.data?.error?.message || err.message;
+    res.status(status).json({ success: false, error: msg });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Webtual Meeting Assistant running at http://localhost:${PORT}`);
   if (graphService.isConfigured) {
