@@ -326,7 +326,7 @@ class MeetingBrain {
     return { reply: 'How can I help you manage your meetings today?' };
   }
 
-  async _tryLocalIntent(userMessage, organizerEmail) {
+  async _tryLocalIntent(userMessage, organizerEmail, forceFallback = false) {
     const lower = userMessage.toLowerCase();
     if (/\b(book|schedule\s+a|create|set\s+up|cancel|delete|reschedule)\b/i.test(lower)) {
       return null;
@@ -352,8 +352,10 @@ class MeetingBrain {
       const includeMe = /\b(me|myself)\b/i.test(rawNames) || /\bwith\s+me\b/i.test(lower);
       const employees = rawNames.split(/,|\band\b|&/i).map((s) => s.trim()).filter((s) => s && !/^(me|myself)$/i.test(s));
       if (employees.length) {
-        const resolved = await graphService.resolveEmployeeEmails(employees);
-        if (resolved.length < employees.length) return null;
+        if (!forceFallback) {
+          const resolved = await graphService.resolveEmployeeEmails(employees);
+          if (resolved.length < employees.length) return null;
+        }
         return await this.executeTool('find_common_free_slots', { employees, date: normDate || 'today', includeMe }, organizerEmail);
       }
     }
@@ -459,6 +461,9 @@ Rules:
         }
       }
     }
+
+    const fb = await this._tryLocalIntent(userMessage, organizerEmail, true);
+    if (fb) return fb;
 
     return {
       reply: `I can check your schedule, inspect any employee's availability, find common free slots, or book a Teams meeting. Try: *"What are my meetings today?"*`,
