@@ -378,9 +378,20 @@
     .modal-footer { padding: 0 18px 16px; display: flex; justify-content: flex-end; gap: 9px; }
 
     /* Email Summary Tab */
-    .email-wrap { padding: 26px 32px; overflow-y: auto; flex: 1; }
-    .email-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; max-width: 920px; }
-    .email-list { display: flex; flex-direction: column; gap: 14px; max-width: 920px; }
+    .email-wrap { padding: 22px 26px; overflow-y: auto; flex: 1; }
+    .email-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; width: 100%; }
+    .email-list { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+    .email-loading {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: #f8f9fd; border: 1px solid #e0e3f5; border-radius: 12px;
+      padding: 11px 16px; font-size: 12.8px; font-weight: 500; color: #4338ca;
+      width: fit-content; box-shadow: 0 2px 8px rgba(91, 95, 199, 0.06);
+    }
+    .spinner {
+      width: 15px; height: 15px; border: 2px solid #c7d2fe; border-top-color: #5b5fc7;
+      border-radius: 50%; animation: spin 0.75s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .email-card {
       background: #ffffff; border: 1px solid #e5e7f0; border-radius: 14px;
       padding: 16px 18px; box-shadow: 0 2px 10px rgba(30, 27, 75, 0.04);
@@ -690,7 +701,7 @@
 
     async function loadEmailSummary() {
       const box = document.getElementById('emailList');
-      box.innerHTML = '<div class="cap-card">⏳ Analyzing Outlook inbox &amp; assigning High / Medium / Low priorities...</div>';
+      box.innerHTML = '<div class="email-loading"><span class="spinner"></span><span>Analyzing your Outlook inbox...</span></div>';
       try {
         const res = await fetch('/api/email-summary?userEmail=' + encodeURIComponent(activeUserEmail || ''));
         const data = await res.json();
