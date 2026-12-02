@@ -113,10 +113,15 @@
     .mascot-wrap {
       display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
     }
+    .mascot-box {
+      width: 100%; max-width: 210px; align-self: center;
+      background: radial-gradient(circle at 50% 45%, #eef0ff 0%, #e4e6fa 100%);
+      border: 1px solid #e0e3f5; border-radius: 16px; padding: 10px;
+      display: flex; align-items: center; justify-content: center;
+    }
     .mascot-img {
-      width: 100%; max-width: 195px; height: auto; border-radius: 16px;
-      align-self: center; background: #ffffff; border: 1px solid #e5e7f0;
-      padding: 6px; box-shadow: var(--shadow-sm);
+      width: 100%; height: auto; border-radius: 10px;
+      mix-blend-mode: multiply; display: block;
     }
     .side-kicker { font-size: 12.5px; font-weight: 600; color: #475569; }
     .side-title { font-size: 19px; font-weight: 700; color: #4338ca; line-height: 1.2; margin-top: 2px; }
@@ -374,7 +379,7 @@
 
     /* Email Summary Tab */
     .email-wrap { padding: 26px 32px; overflow-y: auto; flex: 1; }
-    .email-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .email-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; max-width: 920px; }
     .email-list { display: flex; flex-direction: column; gap: 14px; max-width: 920px; }
     .email-card {
       background: #ffffff; border: 1px solid #e5e7f0; border-radius: 14px;
@@ -446,7 +451,9 @@
     <!-- Left Sidebar -->
     <aside class="sidebar">
       <div class="mascot-wrap">
-        <img class="mascot-img" src="/ai-mascot.jpg" alt="Webtual AI Mascot" />
+        <div class="mascot-box">
+          <img class="mascot-img" src="/ai-mascot.jpg" alt="Webtual AI Mascot" />
+        </div>
         <div>
           <div class="side-kicker">Webtual</div>
           <div class="side-title">Meeting Assistant</div>
