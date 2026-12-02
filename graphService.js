@@ -754,8 +754,11 @@ class GraphService {
     }
 
     const token = await this.getGraphToken();
-    const headers = { Authorization: `Bearer ${token}` };
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/mailFolders/inbox/messages?$top=${top}&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,importance,isRead,bodyPreview,webLink,toRecipients`;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Prefer: 'outlook.body-content-type="text"',
+    };
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/mailFolders/inbox/messages?$top=${top}&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,importance,isRead,bodyPreview,body,webLink,toRecipients`;
     const res = await axios.get(url, { headers });
     const todayStr = this.getDateString(0);
     const yesterdayStr = this.getDateString(-1);
@@ -768,6 +771,7 @@ class GraphService {
         istDate === todayStr ? timeStr : istDate === yesterdayStr ? 'Yesterday' : `${istDate}`;
 
       const toList = (m.toRecipients || []).map((r) => (r.emailAddress?.address || '').toLowerCase());
+      const rawBody = String(m.body?.content || m.bodyPreview || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
       return {
         id: m.id,
         subject: m.subject || '(No Subject)',
@@ -775,10 +779,12 @@ class GraphService {
         fromEmail: m.from?.emailAddress?.address || '',
         receivedAt: dt,
         receivedLabel,
+        isToday: istDate === todayStr,
         importance: String(m.importance || 'normal').toLowerCase(),
         isRead: Boolean(m.isRead),
         isDirectTo: toList.includes(targetEmail.toLowerCase()),
         preview: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 320),
+        bodyText: rawBody.slice(0, 1600),
         webLink: m.webLink || 'https://outlook.office.com/mail/',
       };
     });

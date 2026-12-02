@@ -530,64 +530,131 @@ Rules:
 
   async summarizeImportantEmails(userEmail) {
     const { mode, emails } = await graphService.getRecentEmails(userEmail, 20);
-    if (!emails.length) return { mode, items: [] };
+    const dateLabel = new Date().toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }) + ' | As of ' + new Date().toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }) + ' IST';
+
+    if (!emails.length) {
+      return { mode, dateLabel, topPriorities: [], sections: [], items: [] };
+    }
+
+    const todayEmails = emails.filter((e) => e.isToday);
+    const sourceEmails = (todayEmails.length >= 2 ? todayEmails : emails).slice(0, 15);
 
     if (this.isGemini) {
-      try {
-        const compact = emails.slice(0, 15).map((e, i) => ({
-          idx: i,
-          from: `${e.fromName} <${e.fromEmail}>`,
-          subject: e.subject,
-          importance: e.importance,
-          isDirectTo: e.isDirectTo,
-          preview: e.preview,
-        }));
-        const prompt = `You are an executive assistant. From these inbox emails, pick up to 5 most important emails and return ONLY a valid JSON array (no markdown):
-[{"idx":0,"title":"Short 3-6 word title","priority":"High|Medium|Low","badge":"Action Needed|Client / Sales|Meeting Follow-up|FYI","keyPoint":"1-2 crisp sentences explaining why it matters or action needed"}]
+      for (const modelName of [this.modelName, 'gemini-3.1-flash-lite-preview']) {
+        try {
+          const compact = sourceEmails.map((e, i) => ({
+            idx: i,
+            from: `${e.fromName} <${e.fromEmail}>`,
+            subject: e.subject,
+            time: e.receivedLabel,
+            importance: e.importance,
+            body: e.bodyText || e.preview,
+          }));
+          const prompt = `You are an executive AI assistant creating a Microsoft Copilot-style "Your Daily Email Summary" from the user's Outlook emails.
+Return ONLY valid JSON (no markdown fences) with this exact structure:
+{
+  "topPriorities": [
+    {"emoji":"🔴","text":"Short 1-line priority action"}
+  ],
+  "sections": [
+    {
+      "emoji": "🔴",
+      "heading": "1. High Priority: Action Required",
+      "priority": "High",
+      "items": [
+        {
+          "idx": 0,
+          "title": "Short Clear Title",
+          "summary": "1 crisp intro sentence",
+          "bullets": ["Specific bullet point extracted from email body"],
+          "action": "Recommended next step",
+          "priority": "High"
+        }
+      ],
+      "table": null,
+      "totals": []
+    }
+  ]
+}
+Rules:
+- Create 2 to 4 logical sections depending on the emails (e.g. "1. High Priority: Action Required", "2. Financial Summary", "3. Business / Project Updates").
+- If there are invoice/payment/financial emails, group them into a "Financial Summary" section with "table": {"headers":["Client","Invoice","Amount","Due date"],"rows":[["...","...","...","..."]]} and "totals": ["USD: $...", "INR: ₹..."].
+- Extract real bullet points from the email body text — never invent details not in the emails.
+- topPriorities must have up to 3 items.
 
 Emails:
 ${JSON.stringify(compact)}`;
 
-        const model = this.genAI.getGenerativeModel({ model: this.modelName });
-        const result = await Promise.race([
-          model.generateContent(prompt),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 6000)),
-        ]);
-        const raw = (result.response.text() || '').replace(/```json|```/gi, '').trim();
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) {
-          const rank = { High: 0, Medium: 1, Low: 2 };
-          const items = parsed
-            .filter((p) => emails[p.idx])
-            .map((p) => {
-              const m = emails[p.idx];
-              return {
-                id: m.id,
-                title: p.title || m.subject,
-                priority: ['High', 'Medium', 'Low'].includes(p.priority) ? p.priority : 'Medium',
-                badge: p.badge || 'Action Needed',
-                senderName: m.fromName,
-                senderEmail: m.fromEmail,
-                receivedLabel: m.receivedLabel,
-                subject: m.subject,
-                keyPoint: p.keyPoint || m.preview,
-                webLink: m.webLink,
-              };
-            })
-            .sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2));
-          return { mode, items };
+          const model = this.genAI.getGenerativeModel({ model: modelName });
+          const result = await Promise.race([
+            model.generateContent(prompt),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 10000)),
+          ]);
+          const raw = (result.response.text() || '').replace(/```json|```/gi, '').trim();
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.sections) && parsed.sections.length) {
+            const sections = parsed.sections.map((sec) => ({
+              emoji: sec.emoji || '📌',
+              heading: sec.heading || 'Priority Updates',
+              priority: sec.priority || 'Medium',
+              items: (sec.items || []).map((it) => {
+                const m = sourceEmails[it.idx] || {};
+                return {
+                  title: it.title || m.subject || 'Email Update',
+                  fromName: m.fromName || '',
+                  fromEmail: m.fromEmail || '',
+                  receivedLabel: m.receivedLabel || '',
+                  subject: m.subject || '',
+                  webLink: m.webLink || '',
+                  summary: it.summary || m.preview || '',
+                  bullets: Array.isArray(it.bullets) ? it.bullets : [],
+                  action: it.action || '',
+                  priority: it.priority || sec.priority || 'Medium',
+                };
+              }),
+              table: sec.table && Array.isArray(sec.table.rows) && sec.table.rows.length ? sec.table : null,
+              totals: Array.isArray(sec.totals) ? sec.totals : [],
+            }));
+            return {
+              mode,
+              dateLabel,
+              topPriorities: Array.isArray(parsed.topPriorities) ? parsed.topPriorities.slice(0, 3) : [],
+              sections,
+              items: [],
+            };
+          }
+        } catch (err) {
+          console.warn(`Email briefing [${modelName}] failed:`, err.message);
         }
-      } catch (err) {
-        console.warn('Email AI summary fallback:', err.message);
       }
     }
 
     const rank = { High: 0, Medium: 1, Low: 2 };
-    const items = emails
+    const classified = sourceEmails
       .map((m) => this._ruleClassifyEmail(m))
       .sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2))
       .slice(0, 5);
-    return { mode, items };
+    return {
+      mode,
+      dateLabel,
+      topPriorities: classified.slice(0, 3).map((c) => ({
+        emoji: c.priority === 'High' ? '🔴' : c.priority === 'Medium' ? '🟡' : '📌',
+        text: c.title,
+      })),
+      sections: [],
+      items: classified,
+    };
   }
 }
 
