@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Webtual Meeting Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://res.cdn.office.net/teams-js/2.22.0/js/MicrosoftTeams.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --sidebar-bg: #f6f6fc;
+      --surface: #ffffff;
+      --border: #e5e7f0;
+      --text: #1e1b4b;
+      --body-text: #334155;
+      --muted: #64748b;
+      --primary: #5b5fc7;
+      --primary-grad: linear-gradient(135deg, #5b5fc7 0%, #4f46e5 100%);
+      --user-bubble: #ebefff;
+      --shadow-sm: 0 2px 8px rgba(30, 27, 75, 0.05);
+      --shadow-md: 0 6px 20px rgba(30, 27, 75, 0.07);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background: var(--bg);
+      color: var(--body-text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 0 22px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .top-left { display: flex; align-items: center; gap: 36px; height: 100%; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .bot-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--primary-grad); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 10px rgba(91, 95, 199, 0.28);
+      flex-shrink: 0;
+    }
+    .bot-badge.sm { width: 28px; height: 28px; border-radius: 8px; }
+    .brand-title {
+      font-weight: 700; font-size: 14.5px; color: #111827;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .ai-tag {
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      background: #eef0ff; color: #4f46e5; border: 1px solid #c7d2fe;
+    }
+    .brand-sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 1px; }
+
+    /* Nav Tabs */
+    .nav-tabs { display: flex; align-items: center; gap: 24px; height: 100%; }
+    .nav-tab {
+      height: 100%; display: flex; align-items: center;
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      cursor: pointer; border-bottom: 2.5px solid transparent;
+      background: none; border-top: none; border-left: none; border-right: none;
+      transition: all 0.15s ease; padding: 0 2px;
+    }
+    .nav-tab:hover { color: #1e1b4b; }
+    .nav-tab.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+
+    .top-right { display: flex; align-items: center; gap: 8px; }
+    .mode-pill {
+      font-size: 11.5px; padding: 4px 10px; border-radius: 999px;
+      background: #f0fdf4; color: #15803d; font-weight: 600;
+      border: 1px solid #bbf7d0;
+    }
+    .icon-btn {
+      border: 1px solid var(--border); background: #fff; color: #475569;
+      border-radius: 8px; padding: 5px 10px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .icon-btn:hover { background: #f8fafc; color: #111827; }
+
+    /* Main Split Layout */
+    .workspace {
+      flex: 1; display: flex; overflow: hidden; width: 100%;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 295px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .mascot-wrap {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+    }
+    .mascot-img {
+      width: 100%; max-width: 195px; height: auto; border-radius: 14px;
+      align-self: center; mix-blend-mode: multiply;
+    }
+    .side-kicker { font-size: 12.5px; font-weight: 600; color: #475569; }
+    .side-title { font-size: 19px; font-weight: 700; color: #4338ca; line-height: 1.2; margin-top: 2px; }
+    .side-desc { font-size: 12.2px; color: #475569; line-height: 1.5; }
+
+    .try-card {
+      background: #ffffff;
+      border: 1px solid #e5e7f0;
+      border-radius: 14px;
+      padding: 13px;
+      box-shadow: var(--shadow-sm);
+    }
+    .try-title {
+      font-size: 12.5px; font-weight: 700; color: #1e1b4b;
+      display: flex; align-items: center; gap: 6px; margin-bottom: 10px;
+    }
+    .try-list { display: flex; flex-direction: column; gap: 7px; }
+    .try-btn {
+      display: flex; align-items: center; gap: 9px;
+      width: 100%; text-align: left;
+      background: #f8f9fd; border: 1px solid #e6e8f4;
+      border-radius: 9px; padding: 8px 10px;
+      font-family: inherit; font-size: 12px; font-weight: 500; color: #334155;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .try-btn:hover {
+      background: #eef0ff; border-color: #a5b4fc; color: #3730a3;
+      transform: translateX(2px);
+    }
+    .try-ico {
+      color: #5b5fc7; font-size: 13px; flex-shrink: 0;
+    }
+
+    /* Right Main Area */
+    .main-area {
+      flex: 1; display: flex; flex-direction: column; overflow: hidden;
+      background: #ffffff;
+    }
+    .tab-pane { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .tab-pane.active { display: flex; }
+
+    .chat-wrap {
+      flex: 1; overflow-y: auto; padding: 22px 28px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+
+    /* Message Rows */
+    .msg-block {
+      display: flex; flex-direction: column; gap: 5px;
+      animation: fadeUp 0.2s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-block.user { align-items: flex-end; }
+    .msg-block.bot { align-items: flex-start; }
+
+    .msg-meta-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .msg-sender { font-weight: 700; color: #1e1b4b; font-size: 12px; }
+    .msg-body-row { display: flex; align-items: flex-start; gap: 10px; max-width: 82%; }
+    .msg-block.user .msg-body-row { flex-direction: row-reverse; }
+
+    .user-bubble {
+      background: var(--user-bubble); color: #1e1b4b;
+      padding: 10px 15px; border-radius: 12px; border-top-right-radius: 3px;
+      font-size: 13.2px; font-weight: 500; line-height: 1.5;
+    }
+    .bot-card {
+      background: #ffffff; border: 1px solid #e5e7f0;
+      border-radius: 13px; border-top-left-radius: 4px;
+      padding: 14px 17px; box-shadow: var(--shadow-sm);
+      font-size: 13.2px; line-height: 1.58; color: #1e293b;
+      min-width: 280px;
+    }
+
+    /* Profile Avatars */
+    .emp-avatar {
+      position: relative; width: 22px; height: 22px; border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff;
+      font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; vertical-align: middle;
+    }
+    .emp-avatar.lg { width: 28px; height: 28px; font-size: 10.5px; }
+    .emp-avatar img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      opacity: 0; transition: opacity 0.2s ease;
+    }
+    .attendee-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .attendee-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #f4f5fb; border: 1px solid #e2e5f3; border-radius: 999px;
+      padding: 3px 10px 3px 4px; font-size: 11.5px; font-weight: 600; color: #1e293b;
+    }
+
+    /* Selectable Free Slot Rows (Reference Radio List Style) */
+    .slot-list {
+      display: flex; flex-direction: column; gap: 7px; margin-top: 10px;
+    }
+    .slot-option {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 9px 12px; border-radius: 10px;
+      border: 1.5px solid #e2e5f3; background: #fafafe;
+      cursor: pointer; transition: all 0.15s ease;
+      font-size: 13px; font-weight: 600; color: #1e1b4b;
+    }
+    .slot-option:hover { border-color: #a5b4fc; background: #f4f5ff; }
+    .slot-option.selected {
+      border-color: #5b5fc7; background: #eef0ff;
+    }
+    .slot-left { display: flex; align-items: center; gap: 9px; }
+    .radio-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 1.5px solid #cbd5e1; background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: #fff; flex-shrink: 0;
+    }
+    .slot-option.selected .radio-dot {
+      background: #5b5fc7; border-color: #5b5fc7;
+    }
+    .slot-actions { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+    .btn-primary {
+      background: var(--primary-grad); color: #fff; border: none;
+      border-radius: 8px; padding: 8px 15px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; box-shadow: 0 3px 10px rgba(91, 95, 199, 0.25);
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    }
+    .btn-primary:hover { opacity: 0.94; }
+    .btn-outline {
+      background: #ffffff; color: #334155; border: 1px solid #cbd5e1;
+      border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      text-decoration: none; transition: all 0.15s ease;
+    }
+    .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
+    .btn-outline.danger:hover { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+
+    /* Meeting Cards */
+    .meeting-card {
+      margin-top: 10px; border: 1px solid #e5e7f0; border-left: 3.5px solid #5b5fc7;
+      border-radius: 11px; padding: 12px 14px; background: #fafbfe;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .meeting-title { font-weight: 700; font-size: 13.2px; color: #0f172a; }
+    .meeting-meta { font-size: 11.8px; color: #475569; margin-top: 4px; line-height: 1.45; }
+    .org-row { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; }
+
+    /* Scheduled Success Card */
+    .scheduled-box {
+      margin-top: 10px; border: 1px solid #d1fae5; background: #f8fffb;
+      border-radius: 12px; padding: 13px 15px;
+    }
+    .sched-head { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+    .check-circle {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: #22c55e; color: #fff; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .sched-title { font-size: 13.5px; font-weight: 700; color: #15803d; }
+    .sched-sub { font-size: 12px; color: #334155; }
+    .sched-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 11px; }
+    .sched-chip {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 4px 9px; font-size: 11.5px; font-weight: 600; color: #334155;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+
+    /* Composer */
+    .composer {
+      background: #ffffff; border-top: 1px solid var(--border); padding: 12px 28px 14px;
+    }
+    .composer-inner {
+      display: flex; align-items: center; gap: 10px;
+      border: 1.5px solid #d8dcf0; border-radius: 12px; padding: 6px 8px 6px 14px;
+      background: #ffffff; box-shadow: 0 2px 8px rgba(30, 27, 75, 0.04);
+      transition: all 0.15s ease;
+    }
+    .composer-inner:focus-within {
+      border-color: #5b5fc7; box-shadow: 0 0 0 3px rgba(91, 95, 199, 0.12);
+    }
+    .composer-sparkle { color: #5b5fc7; font-size: 15px; flex-shrink: 0; }
+    .composer-inner input {
+      flex: 1; border: none; outline: none; font-family: inherit;
+      font-size: 13px; background: transparent; color: #0f172a;
+    }
+    .send-btn {
+      background: var(--primary-grad); color: #fff; border: none; border-radius: 9px;
+      width: 36px; height: 34px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: 0 3px 10px rgba(91, 95, 199, 0.25);
+    }
+    .send-btn:hover { opacity: 0.94; }
+    .mic-btn {
+      background: #f4f5fb; color: #5b5fc7; border: 1px solid #d8dcf0; border-radius: 9px;
+      width: 36px; height: 34px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;
+    }
+    .mic-btn:hover { background: #eef0ff; border-color: #a5b4fc; }
+    .mic-btn.recording {
+      background: #ef4444; color: #ffffff; border-color: #ef4444;
+      animation: micPulse 1.2s infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+
+    /* Capabilities & About Tabs */
+    .info-wrap { padding: 28px 34px; overflow-y: auto; max-width: 820px; }
+    .info-h { font-size: 18px; font-weight: 700; color: #1e1b4b; margin-bottom: 6px; }
+    .info-p { font-size: 13px; color: #475569; line-height: 1.6; margin-bottom: 18px; }
+    .cap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .cap-card {
+      background: #f8f9fd; border: 1px solid #e5e7f0; border-radius: 12px; padding: 15px;
+    }
+    .cap-title { font-size: 13.5px; font-weight: 700; color: #4338ca; margin-bottom: 5px; }
+    .cap-desc { font-size: 12.2px; color: #475569; line-height: 1.5; }
+
+    /* Booking Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center;
+      z-index: 1000; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 420px; background: #fff; border-radius: 16px;
+      border: 1px solid #e2e8f0; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      overflow: hidden;
+    }
+    .modal-header {
+      background: var(--primary-grad); color: #fff;
+      padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-size: 14.5px; font-weight: 700; }
+    .modal-close {
+      background: rgba(255, 255, 255, 0.18); border: none; color: #fff;
+      width: 26px; height: 26px; border-radius: 7px; font-size: 16px; cursor: pointer;
+    }
+    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 13px; }
+    .modal-meta {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3.5px solid #5b5fc7;
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #334155; line-height: 1.5;
+    }
+    .modal-label { font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; display: block; }
+    .modal-input {
+      width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      font-family: inherit; font-size: 13px; color: #0f172a; outline: none; background: #f8fafc;
+    }
+    .modal-input:focus { border-color: #5b5fc7; background: #fff; }
+    .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-footer { padding: 0 18px 16px; display: flex; justify-content: flex-end; gap: 9px; }
+
+    @media (max-width: 820px) {
+      .sidebar { display: none; }
+      .chat-wrap { padding: 14px; }
+      .composer { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-left">
+      <div class="brand">
+        <div class="bot-badge">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="8" width="16" height="12" rx="4"></rect>
+            <path d="M12 8V4"></path><circle cx="12" cy="3" r="1"></circle>
+            <circle cx="9.5" cy="13.5" r="1.2" fill="currentColor"></circle>
+            <circle cx="14.5" cy="13.5" r="1.2" fill="currentColor"></circle>
+            <path d="M9.5 17h5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Webtual Meeting Assistant <span class="ai-tag">AI</span></div>
+          <div class="brand-sub">Your intelligent meeting assistant in Microsoft Teams</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-tab active" onclick="switchTab('chat', this)">Chat</button>
+        <button class="nav-tab" onclick="switchTab('capabilities', this)">Capabilities</button>
+        <button class="nav-tab" onclick="switchTab('about', this)">About</button>
+      </nav>
+    </div>
+
+    <div class="top-right">
+      <select id="demoUserSelect" onchange="switchDemoUser()" style="display:none; padding:5px 9px; border-radius:8px; border:1px solid #c7d2fe; font-size:12px; background:#fff; font-weight:600;">
+        <option value="ashah@webtual.com">Ankit Shah (CEO)</option>
+        <option value="BMistri@webtual.com">Bhargav Mistri (PM)</option>
+        <option value="AVshah@webtual.com">Avani Shah (Architect)</option>
+        <option value="Rina@webtual.com">Rina Patel</option>
+      </select>
+      <div class="mode-pill" id="modePill">Connecting...</div>
+      <button class="icon-btn" onclick="location.reload()" title="Refresh">🔄 Refresh</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="mascot-wrap">
+        <img class="mascot-img" src="/ai-mascot.jpg" alt="Webtual AI Mascot" />
+        <div>
+          <div class="side-kicker">Webtual</div>
+          <div class="side-title">Meeting Assistant</div>
+        </div>
+        <p class="side-desc">An AI-powered assistant to help you manage meetings, save time, and stay productive in Teams.</p>
+      </div>
+
+      <div class="try-card">
+        <div class="try-title"><span style="color:#5b5fc7;">✨</span> Try asking me...</div>
+        <div class="try-list">
+          <button class="try-btn" onclick="ask('What are my meetings today?')">
+            <span class="try-ico">📅</span> What are my meetings today?
+          </button>
+          <button class="try-btn" onclick="prefillPrompt('Find common free slots today for ')">
+            <span class="try-ico">👥</span> Find common free slots
+          </button>
+          <button class="try-btn" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">
+            <span class="try-ico">➕</span> Schedule a Teams meeting
+          </button>
+          <button class="try-btn" onclick="ask('What are my meetings tomorrow?')">
+            <span class="try-ico">🕒</span> Check tomorrow's meetings
+          </button>
+          <button class="try-btn" onclick="prefillPrompt('Reschedule my meeting at ')">
+            <span class="try-ico">🔄</span> Reschedule a meeting
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Main Content -->
+    <main class="main-area">
+      <!-- Chat Tab -->
+      <section id="tab-chat" class="tab-pane active">
+        <div class="chat-wrap" id="chatWrap">
+          <div class="msg-block bot">
+            <div class="msg-meta-row">
+              <span class="msg-sender">Webtual Meeting Assistant</span>
+              <span id="welcomeTime"></span>
+            </div>
+            <div class="msg-body-row">
+              <div class="bot-badge sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="8" width="16" height="12" rx="4"></rect>
+                  <path d="M12 8V4"></path><circle cx="12" cy="3" r="1"></circle>
+                  <circle cx="9.5" cy="13.5" r="1.2" fill="currentColor"></circle>
+                  <circle cx="14.5" cy="13.5" r="1.2" fill="currentColor"></circle>
+                </svg>
+              </div>
+              <div class="bot-card">
+                <strong>Hello!</strong> I can check your today's or upcoming schedule, find common free slots across your team, and book live Microsoft Teams meetings in seconds.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer">
+          <div class="composer-inner">
+            <span class="composer-sparkle">✨</span>
+            <input id="promptInput" type="text" placeholder='Type or tap mic, e.g. "Find common free slots today for Rina and Urvashi"...' onkeydown="if(event.key==='Enter') sendPrompt()" />
+            <button class="mic-btn" id="micBtn" onclick="toggleVoiceInput()" title="Speak command">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </button>
+            <button class="send-btn" onclick="sendPrompt()" title="Send">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Capabilities Tab -->
+      <section id="tab-capabilities" class="tab-pane">
+        <div class="info-wrap">
+          <div class="info-h">Capabilities</div>
+          <p class="info-p">Webtual Meeting Assistant connects live with Microsoft Graph &amp; Teams to automate executive and manager scheduling.</p>
+          <div class="cap-grid">
+            <div class="cap-card">
+              <div class="cap-title">📅 Live Schedule &amp; Attendees</div>
+              <div class="cap-desc">View today's, tomorrow's, or any date's Teams meetings with organizer photos, attendee pills, and instant Join links.</div>
+            </div>
+            <div class="cap-card">
+              <div class="cap-title">🕒 Common Free Slots</div>
+              <div class="cap-desc">Find merged free availability across multiple team members for today, tomorrow, or any future date.</div>
+            </div>
+            <div class="cap-card">
+              <div class="cap-title">🎥 1-Click Teams Booking</div>
+              <div class="cap-desc">Select any free slot, pick exact Start Time &amp; Duration, and automatically send Outlook + Teams invites.</div>
+            </div>
+            <div class="cap-card">
+              <div class="cap-title">🔒 Org Hierarchy Security</div>
+              <div class="cap-desc">Enforces Microsoft 365 Manager → Direct Reports policy so schedules stay private to authorized leads.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- About Tab -->
+      <section id="tab-about" class="tab-pane">
+        <div class="info-wrap">
+          <div class="info-h">About Webtual Meeting Assistant</div>
+          <p class="info-p">Built by Webtual Technologies as a Microsoft Teams Personal App powered by Gemini AI and Microsoft Graph API.</p>
+          <div class="cap-card" style="max-width:480px;">
+            <div class="cap-title">Version &amp; Status</div>
+            <div class="cap-desc">
+              • <strong>Version:</strong> 1.0.0<br>
+              • <strong>Integration:</strong> Microsoft Graph (Calendars, Users, OnlineMeetings)<br>
+              • <strong>Timezone:</strong> India Standard Time (IST)
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Booking Modal -->
+  <div class="modal-backdrop" id="bookModal" onclick="if(event.target===this) closeBookModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">📅 Schedule Microsoft Teams Meeting</div>
+        <button class="modal-close" onclick="closeBookModal()" title="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-meta" id="modalMeta"></div>
+        <div class="modal-row">
+          <div>
+            <label class="modal-label" for="modalStartSelect">Start Time</label>
+            <select id="modalStartSelect" class="modal-input" onchange="updateDurationOptions()"></select>
+          </div>
+          <div>
+            <label class="modal-label" for="modalDurationSelect">Duration</label>
+            <select id="modalDurationSelect" class="modal-input"></select>
+          </div>
+        </div>
+        <div>
+          <label class="modal-label" for="modalTopicInput">Meeting Topic</label>
+          <input id="modalTopicInput" class="modal-input" type="text" placeholder="e.g. Project Sync / Sprint Review" onkeydown="if(event.key==='Enter') confirmBookSlot(); if(event.key==='Escape') closeBookModal();" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;cursor:pointer;font-weight:500;">
+          <input id="modalIncludeMe" type="checkbox" style="width:15px;height:15px;accent-color:#5b5fc7;cursor:pointer;" />
+          Include me in this meeting (uncheck to book only for selected attendees)
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeBookModal()">Cancel</button>
+        <button class="btn-primary" id="modalConfirmBtn" onclick="confirmBookSlot()">Schedule Meeting</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let activeUserEmail = '';
+    let activeUserName = '';
+    const sessionId = 'teams-' + Math.random().toString(36).slice(2, 8);
+    const botSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="4"></rect><path d="M12 8V4"></path><circle cx="12" cy="3" r="1"></circle><circle cx="9.5" cy="13.5" r="1.2" fill="currentColor"></circle><circle cx="14.5" cy="13.5" r="1.2" fill="currentColor"></circle></svg>`;
+
+    function nowTimeStr() {
+      return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+    document.getElementById('welcomeTime').textContent = nowTimeStr();
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.nav-tab').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    (async function initTeams() {
+      try {
+        if (window.microsoftTeams && microsoftTeams.app) {
+          await microsoftTeams.app.initialize();
+          const ctx = await microsoftTeams.app.getContext();
+          if (ctx && ctx.user) {
+            activeUserEmail = ctx.user.userPrincipalName || '';
+            activeUserName = ctx.user.displayName || '';
+          }
+        }
+      } catch (e) { }
+
+      try {
+        const res = await fetch('/api/status');
+        const st = await res.json();
+        document.getElementById('modePill').textContent =
+          st.graphMode === 'live' ? '🟢 Graph Live' : '🟡 Demo Mode';
+        if (!activeUserEmail) {
+          activeUserEmail = st.defaultOrganizer || 'ashah@webtual.com';
+        }
+        if (st.graphMode !== 'live') {
+          const sel = document.getElementById('demoUserSelect');
+          sel.style.display = 'inline-block';
+          activeUserEmail = sel.value;
+        }
+      } catch (e) {
+        document.getElementById('modePill').textContent = 'Offline';
+      }
+    })();
+
+    function switchDemoUser() {
+      const sel = document.getElementById('demoUserSelect');
+      activeUserEmail = sel.value;
+      activeUserName = sel.options[sel.selectedIndex].text;
+    }
+
+    function formatMd(txt) {
+      return String(txt || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\*\*(Teams Meeting Booked Successfully!)\*\*/g, '<strong style="color:#16a34a;font-size:13.8px;">$1</strong>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/`([^`]+)`/g, '<code style="background:#eef0ff;padding:2px 5px;border-radius:4px;font-size:12px;">$1</code>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function getInitials(name) {
+      const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+      return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : parts[0].slice(0, 2).toUpperCase();
+    }
+
+    function empAvatarHtml(email, name, extraClass = '') {
+      const ini = getInitials(name || email);
+      const img = email
+        ? `<img src="/api/photo/${encodeURIComponent(email)}" alt="" onload="this.style.opacity=1" onerror="this.remove()" />`
+        : '';
+      return `<span class="emp-avatar ${extraClass}">${ini}${img}</span>`;
+    }
+
+    function attendeePillsHtml(emails = [], names = []) {
+      if (!emails.length && !names.length) return '';
+      const count = Math.max(emails.length, names.length);
+      let out = '<div class="attendee-pills">';
+      for (let i = 0; i < count; i++) {
+        const em = emails[i] || '';
+        const nm = names[i] || em;
+        out += `<span class="attendee-pill">${empAvatarHtml(em, nm)}${nm}</span>`;
+      }
+      return out + '</div>';
+    }
+
+    function cardAttendeesHtml(attendees = []) {
+      if (!Array.isArray(attendees) || !attendees.length) return '';
+      const visible = attendees.slice(0, 3);
+      const hidden = attendees.slice(3);
+      let html = '<div class="attendee-pills" style="margin-top:6px;">';
+      html += visible.map((a) => `<span class="attendee-pill">${empAvatarHtml(a.email, a.name)}${a.name || a.email}</span>`).join('');
+      if (hidden.length) {
+        const restHtml = hidden.map((a) => `<span class="attendee-pill">${empAvatarHtml(a.email, a.name)}${a.name || a.email}</span>`).join('');
+        html += `<button type="button" class="attendee-pill" style="cursor:pointer;background:#eef0ff;color:#4338ca;border-color:#c7d2fe;" onclick="this.insertAdjacentHTML('beforebegin', decodeURIComponent('${encodeURIComponent(restHtml)}')); this.remove();">+${hidden.length} more</button>`;
+      }
+      return html + '</div>';
+    }
+
+    let slotGroupSeq = 0;
+    const slotGroups = {};
+
+    function selectSlotOption(groupId, idx, el) {
+      slotGroups[groupId].selectedIdx = idx;
+      const list = el.parentElement;
+      list.querySelectorAll('.slot-option').forEach((item, i) => {
+        item.classList.toggle('selected', i === idx);
+        item.querySelector('.radio-dot').textContent = i === idx ? '✓' : '';
+      });
+    }
+
+    function openSelectedSlot(groupId) {
+      const grp = slotGroups[groupId];
+      if (!grp || !grp.slots.length) return;
+      bookQuickSlot(grp.slots[grp.selectedIdx || 0]);
+    }
+
+    async function cancelBookedMeeting(eventId, btn) {
+      if (!eventId) return;
+      btn.disabled = true;
+      btn.textContent = 'Cancelling...';
+      try {
+        const res = await fetch('/api/cancel-meeting', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ organizerEmail: activeUserEmail, eventId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          const box = btn.closest('.scheduled-box');
+          box.style.borderColor = '#fecaca';
+          box.style.background = '#fef2f2';
+          box.querySelector('.sched-title').textContent = 'Meeting Cancelled';
+          box.querySelector('.sched-title').style.color = '#dc2626';
+          box.querySelector('.check-circle').style.background = '#ef4444';
+          box.querySelector('.check-circle').textContent = '✕';
+          btn.remove();
+        } else {
+          btn.disabled = false;
+          btn.textContent = '🗑️ Cancel';
+        }
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = '🗑️ Cancel';
+      }
+    }
+
+    function renderAssistantContent(bubble, reply, cards, slots) {
+      const isBooked = /booked successfully|teams meeting booked|rescheduled successfully/i.test(reply || '') && Array.isArray(cards) && cards.length;
+      const isRescheduled = /rescheduled successfully/i.test(reply || '');
+      let html = '';
+
+      if (isBooked) {
+        const c = cards[0];
+        const attNames = (c.attendees || []).map((a) => a.name || a.email).join(', ');
+        html += `
+          <div class="scheduled-box" style="margin-top:0;">
+            <div class="sched-head">
+              <div class="check-circle">✓</div>
+              <div>
+                <div class="sched-title">${isRescheduled ? 'Meeting Rescheduled' : 'Meeting Scheduled'}</div>
+                <div class="sched-sub"><strong>${c.subject}</strong> has been ${isRescheduled ? 'rescheduled' : 'scheduled'}.</div>
+              </div>
+            </div>
+            <div class="sched-chips">
+              <span class="sched-chip">📅 ${c.timeLabel}</span>
+              ${attNames ? `<span class="sched-chip">👥 ${attNames}</span>` : ''}
+              <span class="sched-chip">🎥 Teams Meeting</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${c.joinUrl ? `<a class="btn-outline" href="${c.joinUrl}" target="_blank">🔗 View / Join Meeting</a>` : ''}
+              ${c.id ? `<button class="btn-outline danger" onclick="cancelBookedMeeting('${c.id}', this)">🗑️ Cancel</button>` : ''}
+            </div>
+          </div>
+        `;
+      } else {
+        html = formatMd(reply || '');
+        if (Array.isArray(cards) && cards.length) {
+          html += cards.map(c => `
+            <div class="meeting-card">
+              <div>
+                <div class="meeting-title">${c.subject}</div>
+                <div class="meeting-meta">🕒 ${c.timeLabel}<br><span class="org-row">${empAvatarHtml(c.organizerEmail, c.organizer)} <strong>${c.organizer || 'Organizer'}</strong> &nbsp;•&nbsp; 👥 ${c.attendeesCount || 1} attendees</span>${cardAttendeesHtml(c.attendees)}</div>
+              </div>
+              ${c.joinUrl ? `<a class="btn-primary" href="${c.joinUrl}" target="_blank">Join Teams</a>` : ''}
+            </div>
+          `).join('');
+        }
+      }
+
+      if (Array.isArray(slots) && slots.length) {
+        const gid = 'sg-' + (++slotGroupSeq);
+        slotGroups[gid] = { slots, selectedIdx: 0 };
+        const first = slots[0] || {};
+        html += attendeePillsHtml(first.attendees || [], first.attendeeNames || []);
+        html += `<div class="slot-list">` + slots.map((s, idx) => `
+          <div class="slot-option ${idx === 0 ? 'selected' : ''}" onclick="selectSlotOption('${gid}', ${idx}, this)">
+            <div class="slot-left"><span>📅</span><span>${s.label}</span></div>
+            <div class="radio-dot">${idx === 0 ? '✓' : ''}</div>
+          </div>
+        `).join('') + `</div>
+        <div class="slot-actions">
+          <button class="btn-primary" onclick="openSelectedSlot('${gid}')">📅 Schedule Meeting</button>
+        </div>`;
+      }
+
+      bubble.innerHTML = html;
+      const cw = document.getElementById('chatWrap');
+      cw.scrollTop = cw.scrollHeight;
+    }
+
+    let pendingSlot = null;
+
+    function fmtIstTime(ms) {
+      return new Date(ms).toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true
+      });
+    }
+
+    function updateDurationOptions() {
+      if (!pendingSlot) return;
+      const startMs = Number(document.getElementById('modalStartSelect').value);
+      const endMs = new Date(pendingSlot.endIso).getTime();
+      const maxMin = Math.floor((endMs - startMs) / 60000);
+      const durSel = document.getElementById('modalDurationSelect');
+      const prev = Number(durSel.value) || 30;
+      const choices = [15, 30, 45, 60, 90].filter((m) => m <= maxMin);
+      if (!choices.length && maxMin > 0) choices.push(maxMin);
+      durSel.innerHTML = choices.map((m) => `<option value="${m}">${m} min</option>`).join('');
+      durSel.value = String(choices.includes(prev) ? prev : (choices.includes(30) ? 30 : choices[0]));
+    }
+
+    function bookQuickSlot(slot) {
+      pendingSlot = slot;
+      const pills = attendeePillsHtml(slot.attendees || [], slot.attendeeNames || []);
+      document.getElementById('modalMeta').innerHTML =
+        `🕒 <strong>Free Slot:</strong> ${slot.label} (IST)${pills || '<br>👥 <strong>Attendees:</strong> Selected Team'}`;
+
+      const startSel = document.getElementById('modalStartSelect');
+      const wStart = new Date(slot.startIso).getTime();
+      const wEnd = new Date(slot.endIso).getTime();
+      const step = 30 * 60 * 1000;
+      const opts = [];
+      for (let t = wStart; t + 15 * 60 * 1000 <= wEnd; t += step) {
+        opts.push(`<option value="${t}">${fmtIstTime(t)}</option>`);
+      }
+      startSel.innerHTML = opts.join('');
+      updateDurationOptions();
+
+      const input = document.getElementById('modalTopicInput');
+      input.value = slot.suggestedSubject || 'Project Sync';
+      document.getElementById('modalIncludeMe').checked = Boolean(slot.includeMe);
+      document.getElementById('modalConfirmBtn').disabled = false;
+      document.getElementById('modalConfirmBtn').textContent = 'Schedule Meeting';
+      document.getElementById('bookModal').classList.add('open');
+      setTimeout(() => { input.focus(); input.select(); }, 30);
+    }
+
+    function closeBookModal() {
+      document.getElementById('bookModal').classList.remove('open');
+      pendingSlot = null;
+    }
+
+    function createBotMessageBlock() {
+      const chatWrap = document.getElementById('chatWrap');
+      const block = document.createElement('div');
+      block.className = 'msg-block bot';
+      block.innerHTML = `
+        <div class="msg-meta-row">
+          <span class="msg-sender">Webtual Meeting Assistant</span>
+          <span>${nowTimeStr()}</span>
+        </div>
+        <div class="msg-body-row">
+          <div class="bot-badge sm">${botSvg}</div>
+          <div class="bot-card"></div>
+        </div>`;
+      chatWrap.appendChild(block);
+      return block.querySelector('.bot-card');
+    }
+
+    async function confirmBookSlot() {
+      if (!pendingSlot) return;
+      const slot = pendingSlot;
+      const subject = document.getElementById('modalTopicInput').value.trim();
+      if (!subject) {
+        document.getElementById('modalTopicInput').focus();
+        return;
+      }
+      const startMs = Number(document.getElementById('modalStartSelect').value);
+      const durMin = Number(document.getElementById('modalDurationSelect').value) || 30;
+      const chosenStartIso = new Date(startMs).toISOString();
+      const chosenEndIso = new Date(startMs + durMin * 60 * 1000).toISOString();
+      const chosenLabel = `${fmtIstTime(startMs)} – ${fmtIstTime(startMs + durMin * 60 * 1000)}`;
+
+      const btn = document.getElementById('modalConfirmBtn');
+      btn.disabled = true;
+      btn.textContent = 'Scheduling...';
+
+      const includeMe = document.getElementById('modalIncludeMe').checked;
+      try {
+        const res = await fetch('/api/book-slot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            organizerEmail: activeUserEmail,
+            attendees: slot.attendees,
+            subject,
+            startIso: chosenStartIso,
+            endIso: chosenEndIso,
+            includeOrganizer: includeMe
+          })
+        });
+        const data = await res.json();
+        closeBookModal();
+        const b = createBotMessageBlock();
+        if (data.success) {
+          const attList = (slot.attendees || []).map((em, i) => ({
+            email: em,
+            name: (slot.attendeeNames || [])[i] || em,
+          }));
+          renderAssistantContent(b, `✅ **Teams Meeting Booked Successfully!**`, [{
+            id: data.event.id,
+            subject: data.event.subject,
+            timeLabel: chosenLabel + ' (IST)',
+            organizer: activeUserName || activeUserEmail || 'Organizer',
+            organizerEmail: activeUserEmail,
+            attendeesCount: (slot.attendees || []).length + 1,
+            attendees: attList,
+            joinUrl: data.event.joinUrl
+          }], null);
+        } else {
+          b.textContent = data.error || '⚠️ Could not book slot.';
+        }
+      } catch (err) {
+        closeBookModal();
+      }
+    }
+
+    function ask(text) {
+      switchTab('chat', document.querySelector('.nav-tab'));
+      document.getElementById('promptInput').value = text;
+      sendPrompt();
+    }
+
+    function prefillPrompt(text) {
+      switchTab('chat', document.querySelector('.nav-tab'));
+      const input = document.getElementById('promptInput');
+      input.value = text;
+      input.focus();
+      input.setSelectionRange(text.length, text.length);
+    }
+
+    async function sendPrompt() {
+      const input = document.getElementById('promptInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      const chatWrap = document.getElementById('chatWrap');
+      const userBlock = document.createElement('div');
+      userBlock.className = 'msg-block user';
+      userBlock.innerHTML = `
+        <div class="msg-meta-row"><span>${nowTimeStr()}</span></div>
+        <div class="msg-body-row">
+          ${empAvatarHtml(activeUserEmail, activeUserName || 'You', 'lg')}
+          <div class="user-bubble"></div>
+        </div>`;
+      userBlock.querySelector('.user-bubble').textContent = text;
+      chatWrap.appendChild(userBlock);
+
+      const botBubble = createBotMessageBlock();
+      botBubble.innerHTML = '<span style="color:#64748b;">⏳ Thinking...</span>';
+      chatWrap.scrollTop = chatWrap.scrollHeight;
+
+      try {
+        const res = await fetch('/api/chat-stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            message: text,
+            userEmail: activeUserEmail,
+            userName: activeUserName
+          })
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let streamedText = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split('\n\n');
+          buffer = events.pop();
+
+          for (const evt of events) {
+            const lines = evt.split('\n');
+            const dataLine = lines.find((l) => l.startsWith('data:'));
+            if (!dataLine) continue;
+            const payload = JSON.parse(dataLine.slice(5).trim());
+            const type = payload.type;
+            if (type === 'status') {
+              botBubble.innerHTML = `<span style="color:#64748b;">${payload.text}</span>`;
+            } else if (type === 'chunk') {
+              streamedText += payload.text;
+              botBubble.innerHTML = formatMd(streamedText);
+              chatWrap.scrollTop = chatWrap.scrollHeight;
+            } else if (type === 'done') {
+              renderAssistantContent(botBubble, payload.reply || streamedText, payload.cards, payload.slots);
+            } else if (type === 'error') {
+              botBubble.innerHTML = `<span style="color:#dc2626;">⚠️ ${payload.error || 'Something went wrong.'}</span>`;
+            }
+          }
+        }
+      } catch (err) {
+        botBubble.innerHTML = `<span style="color:#dc2626;">⚠️ Connection error: ${err.message}</span>`;
+      }
+    }
+
+    // Hybrid Voice Input: Live Web Speech API in Chrome/Teams Web + MediaRecorder/Gemini fallback in Teams Desktop
+    let speechRec = null;
+    let mediaRec = null;
+    let audioChunks = [];
+    let isListening = false;
+
+    const defaultPlaceholder = 'Type or tap mic, e.g. "Find common free slots today for Rina and Urvashi"...';
+
+    function setMicState(active, titleText, placeholderText) {
+      isListening = active;
+      const btn = document.getElementById('micBtn');
+      const input = document.getElementById('promptInput');
+      btn.classList.toggle('recording', active);
+      btn.title = titleText || (active ? 'Listening... Click to stop' : 'Speak command');
+      input.placeholder = active ? (placeholderText || '🎙️ Listening... Speak now') : defaultPlaceholder;
+    }
+
+    function toggleVoiceInput() {
+      if (isListening) {
+        if (speechRec) { try { speechRec.stop(); } catch (e) {} }
+        if (mediaRec && mediaRec.state === 'recording') { try { mediaRec.stop(); } catch (e) {} }
+        setMicState(false);
+        return;
+      }
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          const input = document.getElementById('promptInput');
+          const prefix = input.value.trim() ? input.value.trim() + ' ' : '';
+          speechRec = new SR();
+          speechRec.lang = 'en-IN';
+          speechRec.interimResults = true;
+          speechRec.continuous = false;
+          setMicState(true, 'Listening... Speak now (click to stop)', '🎙️ Listening live... Speak now!');
+
+          speechRec.onresult = (e) => {
+            let transcript = '';
+            for (let i = 0; i < e.results.length; i++) {
+              transcript += e.results[i][0].transcript;
+            }
+            input.value = prefix + transcript.trim();
+            input.focus();
+          };
+          speechRec.onerror = (e) => {
+            speechRec = null;
+            setMicState(false);
+            if (e.error === 'service-not-allowed' || e.error === 'network' || e.error === 'not-allowed') {
+              startMediaRecorderFallback();
+            } else if (e.error === 'no-speech' || e.error === 'audio-capture') {
+              document.getElementById('promptInput').placeholder = '⚠️ No mic sound detected — check PC mic or try again';
+            }
+          };
+          speechRec.onend = () => {
+            speechRec = null;
+            setMicState(false);
+          };
+          speechRec.start();
+          return;
+        } catch (err) {
+          speechRec = null;
+        }
+      }
+      startMediaRecorderFallback();
+    }
+
+    async function startMediaRecorderFallback() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Microphone is not supported in this browser/device.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRec = new MediaRecorder(stream);
+        setMicState(true, 'Recording... Click mic again when done', '🎙️ Recording... Speak & click red mic to convert');
+
+        mediaRec.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRec.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          setMicState(false);
+          const blob = new Blob(audioChunks, { type: mediaRec.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = async () => {
+            const base64 = String(reader.result || '').split(',')[1];
+            if (!base64) return;
+            const input = document.getElementById('promptInput');
+            const prev = input.value;
+            input.value = '⏳ Transcribing voice...';
+            try {
+              const res = await fetch('/api/transcribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ audioBase64: base64, mimeType: blob.type })
+              });
+              const data = await res.json();
+              if (data.success && data.text) {
+                input.value = prev ? prev + ' ' + data.text : data.text;
+              } else {
+                input.value = prev;
+                input.placeholder = '⚠️ ' + (data.error || 'Could not hear speech — check mic');
+              }
+              input.focus();
+            } catch (e) {
+              input.value = prev;
+              input.placeholder = '⚠️ Restart server (npm start) for voice transcription';
+            }
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRec.start();
+      } catch (err) {
+        setMicState(false);
+        alert('Please allow microphone access to use voice commands.');
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,693 @@
+const msal = require('@azure/msal-node');
+const axios = require('axios');
+require('dotenv').config();
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/**
+ * Microsoft Graph Calendar & Teams Meeting Service.
+ * Runs live against Microsoft Graph when TENANT_ID / CLIENT_ID / CLIENT_SECRET are configured,
+ * and falls back to realistic in-memory Simulation Mode for instant local/UI testing.
+ */
+class GraphService {
+  constructor() {
+    this.tenantId = (process.env.TENANT_ID || '').trim();
+    this.clientId = (process.env.CLIENT_ID || '').trim();
+    this.clientSecret = (process.env.CLIENT_SECRET || '').trim();
+    this.defaultOrganizer = (process.env.DEFAULT_ORGANIZER_EMAIL || 'ankit@webtual.com').trim();
+
+    this.isConfigured = Boolean(this.tenantId && this.clientId && this.clientSecret);
+    if (this.isConfigured) {
+      this.cca = new msal.ConfidentialClientApplication({
+        auth: {
+          clientId: this.clientId,
+          authority: `https://login.microsoftonline.com/${this.tenantId}`,
+          clientSecret: this.clientSecret,
+        },
+      });
+      console.log('✅ Microsoft Graph Service initialized (Live Mode)');
+    } else {
+      console.log('ℹ️ Microsoft Graph credentials not set — running in Demo Simulation Mode');
+    }
+
+    this.demoEmployees = [
+      { displayName: 'Ankit Shah', mail: 'ankit@webtual.com', jobTitle: 'CEO', managerMail: null },
+      { displayName: 'Bhargav Mistri', mail: 'bhargav@webtual.com', jobTitle: 'Tech Lead', managerMail: 'ankit@webtual.com' },
+      { displayName: 'Amit Shah', mail: 'amit@webtual.com', jobTitle: 'Project Manager', managerMail: 'ankit@webtual.com' },
+      { displayName: 'Rina Patel', mail: 'rina@webtual.com', jobTitle: 'Senior Dynamics Developer', managerMail: 'bhargav@webtual.com' },
+      { displayName: 'Avani Shah', mail: 'avani@webtual.com', jobTitle: 'Business Analyst', managerMail: 'amit@webtual.com' },
+    ];
+    this.demoEvents = this._seedDemoEvents();
+  }
+
+  _seedDemoEvents() {
+    const today = this.getDateString(0);
+    const tomorrow = this.getDateString(1);
+    return [
+      {
+        id: 'demo-evt-1',
+        subject: 'Sprint Planning & Architecture Review',
+        organizer: 'Amit Shah',
+        organizerEmail: 'amit@webtual.com',
+        attendees: ['ankit@webtual.com', 'amit@webtual.com', 'rina@webtual.com', 'bhargav@webtual.com', 'avani@webtual.com'],
+        start: `${today}T11:30:00+05:30`,
+        end: `${today}T12:30:00+05:30`,
+        joinUrl: 'https://teams.microsoft.com/l/meetup-join/demo-sprint-planning',
+      },
+      {
+        id: 'demo-evt-2',
+        subject: 'Dynamics 365 AI Client Demo',
+        organizer: 'Rina Patel',
+        organizerEmail: 'rina@webtual.com',
+        attendees: ['ankit@webtual.com', 'rina@webtual.com'],
+        start: `${today}T15:30:00+05:30`,
+        end: `${today}T16:15:00+05:30`,
+        joinUrl: 'https://teams.microsoft.com/l/meetup-join/demo-client-demo',
+      },
+      {
+        id: 'demo-evt-3',
+        subject: 'CRM Integration Sync',
+        organizer: 'Bhargav Mistri',
+        organizerEmail: 'bhargav@webtual.com',
+        attendees: ['bhargav@webtual.com', 'rina@webtual.com'],
+        start: `${tomorrow}T14:00:00+05:30`,
+        end: `${tomorrow}T15:00:00+05:30`,
+        joinUrl: 'https://teams.microsoft.com/l/meetup-join/demo-crm-sync',
+      },
+    ];
+  }
+
+  getDateString(offsetDays = 0) {
+    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+    nowIst.setUTCDate(nowIst.getUTCDate() + offsetDays);
+    return nowIst.toISOString().slice(0, 10);
+  }
+
+  resolveDateInput(dateInput) {
+    const raw = (dateInput || '').trim().toLowerCase();
+    if (!raw || raw === 'today' || raw === 'aaje') return this.getDateString(0);
+    if (/^(tomorrow|tommorow|tomorow|tommoro|tmrw|kale)$/.test(raw)) return this.getDateString(1);
+    if (raw === 'day after tomorrow' || raw === 'parmadivse') return this.getDateString(2);
+
+    // "after 3 days", "in 3 days", "3 days later", "3 divs pachi"
+    const relMatch = raw.match(/(?:after|in)?\s*(\d+)\s*(?:day|days|divs|divas)/i);
+    if (relMatch) {
+      return this.getDateString(parseInt(relMatch[1], 10));
+    }
+
+    // Weekday names e.g. "friday", "next monday"
+    const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const dayIdx = weekdays.findIndex((w) => raw.includes(w));
+    if (dayIdx !== -1) {
+      const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+      const currentDay = nowIst.getUTCDay();
+      let diff = (dayIdx - currentDay + 7) % 7;
+      if (diff === 0 || raw.includes('next')) diff = diff === 0 ? 7 : diff;
+      return this.getDateString(diff);
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+
+    // DD/MM/YYYY or DD-MM-YYYY
+    const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+    if (dmy) {
+      const dd = dmy[1].padStart(2, '0');
+      const mm = dmy[2].padStart(2, '0');
+      const yyyy = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    const parsed = new Date(dateInput);
+    if (!isNaN(parsed.getTime())) {
+      const yr = parsed.getFullYear();
+      if (yr < 2020) {
+        parsed.setFullYear(new Date(Date.now() + IST_OFFSET_MS).getUTCFullYear());
+      }
+      return new Date(parsed.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+    }
+    return this.getDateString(0);
+  }
+
+  formatTimeIst(isoStr) {
+    const d = new Date(isoStr);
+    return d.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  }
+
+  async getGraphToken() {
+    if (!this.isConfigured) throw new Error('Microsoft Graph credentials not configured');
+    const result = await this.cca.acquireTokenByClientCredential({
+      scopes: ['https://graph.microsoft.com/.default'],
+    });
+    return result.accessToken;
+  }
+
+  async findEmployees(query = '') {
+    const q = (query || '').trim().toLowerCase();
+    if (!this.isConfigured) {
+      if (!q) return this.demoEmployees;
+      return this.demoEmployees.filter(
+        (u) => u.displayName.toLowerCase().includes(q) || u.mail.toLowerCase().includes(q)
+      );
+    }
+
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}` };
+    if (q) {
+      const url = `https://graph.microsoft.com/v1.0/users?$filter=startswith(displayName,'${encodeURIComponent(query)}') or startswith(mail,'${encodeURIComponent(query)}')&$select=id,displayName,mail,userPrincipalName,jobTitle&$top=25`;
+      const res = await axios.get(url, { headers });
+      return (res.data.value || []).map((u) => ({
+        displayName: u.displayName,
+        mail: u.mail || u.userPrincipalName,
+        jobTitle: u.jobTitle || 'Employee',
+      }));
+    }
+
+    // Cache full company directory for 5 minutes so every employee (A-Z) resolves accurately
+    if (this._userCache && Date.now() - this._userCacheAt < 5 * 60 * 1000) {
+      return this._userCache;
+    }
+
+    const all = [];
+    let nextUrl = `https://graph.microsoft.com/v1.0/users?$select=id,displayName,mail,userPrincipalName,jobTitle&$top=999`;
+    while (nextUrl) {
+      const res = await axios.get(nextUrl, { headers });
+      for (const u of res.data.value || []) {
+        all.push({
+          displayName: u.displayName,
+          mail: u.mail || u.userPrincipalName,
+          jobTitle: u.jobTitle || 'Employee',
+        });
+      }
+      nextUrl = res.data['@odata.nextLink'] || null;
+    }
+    this._userCache = all;
+    this._userCacheAt = Date.now();
+    return all;
+  }
+
+  _phoneticNorm(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/ee|ea/g, 'i')
+      .replace(/oo/g, 'u')
+      .replace(/ph/g, 'f')
+      .replace(/v/g, 'w')
+      .replace(/(.)\1+/g, '$1')
+      .trim();
+  }
+
+  _editDistance(a, b) {
+    const m = a.length, n = b.length;
+    const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] = a[i - 1] === b[j - 1]
+          ? dp[i - 1][j - 1]
+          : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+      }
+    }
+    return dp[m][n];
+  }
+
+  async resolveEmployeeEmails(namesOrEmails = []) {
+    const allUsers = await this.findEmployees('');
+    const resolved = [];
+    for (const item of namesOrEmails) {
+      const clean = String(item || '').trim().toLowerCase();
+      if (!clean) continue;
+      if (clean.includes('@')) {
+        const match = allUsers.find((u) => (u.mail || '').toLowerCase() === clean);
+        resolved.push(match || { displayName: item, mail: item });
+        continue;
+      }
+      const pClean = this._phoneticNorm(clean);
+      let match =
+        allUsers.find((u) => (u.displayName || '').toLowerCase() === clean) ||
+        allUsers.find((u) => (u.displayName || '').toLowerCase().includes(clean)) ||
+        allUsers.find((u) => (u.mail || '').toLowerCase().split('@')[0].includes(clean)) ||
+        allUsers.find((u) => this._phoneticNorm(u.displayName).includes(pClean));
+
+      if (!match && clean.length >= 4) {
+        let bestDist = 3;
+        for (const u of allUsers) {
+          const tokens = (u.displayName || '').toLowerCase().split(/\s+/).filter(Boolean);
+          for (const tok of tokens) {
+            const d = this._editDistance(clean, tok);
+            if (d < bestDist && d <= (clean.length >= 6 ? 2 : 1)) {
+              bestDist = d;
+              match = u;
+            }
+          }
+        }
+      }
+
+      if (match && !resolved.some((r) => (r.mail || '').toLowerCase() === (match.mail || '').toLowerCase())) {
+        resolved.push(match);
+      }
+    }
+    return resolved;
+  }
+
+  /**
+   * Recursively fetch all employees reporting under userEmail (Org Hierarchy).
+   */
+  async getSubordinates(userEmail) {
+    const root = (userEmail || this.defaultOrganizer).trim().toLowerCase();
+    const visited = new Set([root]);
+    const subordinates = [];
+
+    if (!this.isConfigured) {
+      const queue = [root];
+      while (queue.length > 0) {
+        const mgr = queue.shift();
+        const directs = this.demoEmployees.filter((u) => (u.managerMail || '').toLowerCase() === mgr);
+        for (const emp of directs) {
+          const mailLower = emp.mail.toLowerCase();
+          if (!visited.has(mailLower)) {
+            visited.add(mailLower);
+            subordinates.push(emp);
+            queue.push(mailLower);
+          }
+        }
+      }
+      return subordinates;
+    }
+
+    if (!this._subCache) this._subCache = new Map();
+    const cached = this._subCache.get(root);
+    if (cached && Date.now() - cached.at < 5 * 60 * 1000) {
+      return cached.data;
+    }
+
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}` };
+    let frontier = [root];
+
+    while (frontier.length > 0) {
+      const nextFrontier = [];
+      await Promise.all(
+        frontier.map(async (mgr) => {
+          try {
+            const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mgr)}/directReports?$select=id,displayName,mail,userPrincipalName,jobTitle`;
+            const res = await axios.get(url, { headers });
+            for (const u of res.data.value || []) {
+              const mail = (u.mail || u.userPrincipalName || '').trim();
+              const mailLower = mail.toLowerCase();
+              if (mailLower && !visited.has(mailLower)) {
+                visited.add(mailLower);
+                subordinates.push({
+                  displayName: u.displayName,
+                  mail,
+                  jobTitle: u.jobTitle || 'Employee',
+                });
+                nextFrontier.push(mailLower);
+              }
+            }
+          } catch (err) {
+            console.warn(`directReports lookup skipped for ${mgr}:`, err.message);
+          }
+        })
+      );
+      frontier = nextFrontier;
+    }
+    this._subCache.set(root, { data: subordinates, at: Date.now() });
+    return subordinates;
+  }
+
+  /**
+   * Verify that callerEmail is allowed to view/book for every target employee (self or under hierarchy).
+   */
+  async checkHierarchyAccess(callerEmail, targetEmployees = []) {
+    const callerLower = (callerEmail || this.defaultOrganizer).trim().toLowerCase();
+    const subordinates = await this.getSubordinates(callerLower);
+    const allowedSet = new Set([callerLower, ...subordinates.map((s) => s.mail.toLowerCase())]);
+
+    const unauthorized = [];
+    for (const target of targetEmployees) {
+      const emailLower = (typeof target === 'string' ? target : target.mail || '').trim().toLowerCase();
+      if (emailLower && !allowedSet.has(emailLower)) {
+        unauthorized.push(typeof target === 'string' ? target : (target.displayName || emailLower));
+      }
+    }
+
+    return {
+      allowed: unauthorized.length === 0,
+      unauthorized,
+      subordinates,
+    };
+  }
+
+  async getUserPhoto(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || !this.isConfigured) return null;
+    if (!this._photoCache) this._photoCache = new Map();
+    const cached = this._photoCache.get(clean);
+    if (cached && Date.now() - cached.at < 30 * 60 * 1000) {
+      return cached.data;
+    }
+    try {
+      const token = await this.getGraphToken();
+      const res = await axios.get(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(clean)}/photo/$value`, {
+        headers: { Authorization: `Bearer ${token}` },
+        responseType: 'arraybuffer',
+      });
+      const data = { contentType: res.headers['content-type'] || 'image/jpeg', buffer: Buffer.from(res.data) };
+      this._photoCache.set(clean, { data, at: Date.now() });
+      return data;
+    } catch (err) {
+      this._photoCache.set(clean, { data: null, at: Date.now() });
+      return null;
+    }
+  }
+
+  async getUserMeetings(userEmail, dateInput = 'today') {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+    const dateStr = this.resolveDateInput(dateInput);
+    const startDateTime = `${dateStr}T00:00:00+05:30`;
+    const endDateTime = `${dateStr}T23:59:59+05:30`;
+
+    if (!this.isConfigured) {
+      const events = this.demoEvents
+        .filter((e) => e.start.startsWith(dateStr) && (e.attendees.includes(targetEmail.toLowerCase()) || e.organizerEmail === targetEmail.toLowerCase()))
+        .sort((a, b) => new Date(a.start) - new Date(b.start))
+        .map((e) => ({
+          id: e.id,
+          subject: e.subject,
+          organizer: e.organizer,
+          organizerEmail: e.organizerEmail || targetEmail,
+          attendeesCount: e.attendees.length,
+          start: e.start,
+          end: e.end,
+          timeLabel: `${this.formatTimeIst(e.start)} – ${this.formatTimeIst(e.end)} (IST)`,
+          joinUrl: e.joinUrl,
+        }));
+      return { date: dateStr, userEmail: targetEmail, events, mode: 'demo' };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Prefer: 'outlook.timezone="India Standard Time"',
+    };
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled&$orderby=start/dateTime&$top=25`;
+    const res = await axios.get(url, { headers });
+    const events = (res.data.value || [])
+      .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
+      .map((e) => {
+        const attendeesList = (e.attendees || [])
+          .map((a) => ({
+            name: a.emailAddress?.name || a.emailAddress?.address || '',
+            email: a.emailAddress?.address || '',
+          }))
+          .filter((a) => a.email || a.name);
+        return {
+          id: e.id,
+          subject: e.subject || 'Untitled Meeting',
+          organizer: e.organizer?.emailAddress?.name || targetEmail,
+          organizerEmail: e.organizer?.emailAddress?.address || targetEmail,
+          attendeesCount: attendeesList.length || 1,
+          attendees: attendeesList,
+          start: e.start?.dateTime,
+          end: e.end?.dateTime,
+          timeLabel: `${this.formatTimeIst(e.start?.dateTime)} – ${this.formatTimeIst(e.end?.dateTime)} (IST)`,
+          joinUrl: e.onlineMeeting?.joinUrl || null,
+        };
+      });
+    return { date: dateStr, userEmail: targetEmail, events, mode: 'live' };
+  }
+
+  async findCommonFreeSlots(attendeeEmails = [], dateInput = 'today', durationMinutes = 30, organizerEmail = null, includeOrganizer = false) {
+    const dateStr = this.resolveDateInput(dateInput);
+    const org = (organizerEmail || this.defaultOrganizer).trim();
+    const baseList = includeOrganizer ? [org, ...attendeeEmails] : [...attendeeEmails];
+    const schedulesList = Array.from(new Set(baseList.filter(Boolean)));
+    if (!schedulesList.length && org) schedulesList.push(org);
+    const busyIntervals = [];
+
+    if (!this.isConfigured) {
+      for (const evt of this.demoEvents) {
+        if (!evt.start.startsWith(dateStr)) continue;
+        const involvesSomeone = schedulesList.some(
+          (em) => evt.attendees.includes(em.toLowerCase()) || evt.organizerEmail === em.toLowerCase()
+        );
+        if (involvesSomeone) {
+          busyIntervals.push({ start: new Date(evt.start).getTime(), end: new Date(evt.end).getTime(), subject: evt.subject });
+        }
+      }
+    } else {
+      const token = await this.getGraphToken();
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Prefer: 'outlook.timezone="India Standard Time"',
+        'Content-Type': 'application/json',
+      };
+      const res = await axios.post(
+        `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(org)}/calendar/getSchedule`,
+        {
+          schedules: schedulesList,
+          startTime: { dateTime: `${dateStr}T09:30:00`, timeZone: 'India Standard Time' },
+          endTime: { dateTime: `${dateStr}T18:00:00`, timeZone: 'India Standard Time' },
+          availabilityViewInterval: 30,
+        },
+        { headers }
+      );
+      for (const sch of res.data.value || []) {
+        for (const item of sch.scheduleItems || []) {
+          if (item.status && item.status !== 'free') {
+            busyIntervals.push({
+              start: new Date(item.start.dateTime).getTime(),
+              end: new Date(item.end.dateTime).getTime(),
+              subject: item.subject || 'Busy',
+            });
+          }
+        }
+      }
+    }
+
+    // Build contiguous merged free windows between 09:30 and 18:00 IST
+    const dayStartMs = new Date(`${dateStr}T09:30:00+05:30`).getTime();
+    const dayEndMs = new Date(`${dateStr}T18:00:00+05:30`).getTime();
+    const isToday = dateStr === this.getDateString(0);
+    const minStartMs = isToday ? Math.max(dayStartMs, Date.now()) : dayStartMs;
+    const stepMs = 30 * 60 * 1000;
+    const minDurMs = (durationMinutes || 30) * 60 * 1000;
+
+    const mergedRanges = [];
+    for (let t = dayStartMs; t + stepMs <= dayEndMs; t += stepMs) {
+      if (t < minStartMs) continue;
+      const slotEnd = t + stepMs;
+      const hasConflict = busyIntervals.some((b) => t < b.end && slotEnd > b.start);
+      if (!hasConflict) {
+        const last = mergedRanges[mergedRanges.length - 1];
+        if (last && last.endMs === t) {
+          last.endMs = slotEnd;
+        } else {
+          mergedRanges.push({ startMs: t, endMs: slotEnd });
+        }
+      }
+    }
+
+    const freeSlots = mergedRanges
+      .filter((r) => r.endMs - r.startMs >= minDurMs)
+      .map((r) => {
+        const startIso = new Date(r.startMs).toISOString();
+        const endIso = new Date(r.endMs).toISOString();
+        return {
+          startIso,
+          endIso,
+          label: `${this.formatTimeIst(startIso)} – ${this.formatTimeIst(endIso)}`,
+        };
+      });
+
+    return { date: dateStr, checkedUsers: schedulesList, freeSlots, busyIntervals };
+  }
+
+  async bookTeamsMeeting({ organizerEmail, attendeeEmails = [], subject, startIso, endIso, agenda = '', force = false, includeOrganizer = true }) {
+    const callerOrg = (organizerEmail || this.defaultOrganizer).trim();
+    const effectiveOrg = !includeOrganizer && attendeeEmails.length >= 1 ? attendeeEmails[0] : callerOrg;
+    const effectiveAttendees = !includeOrganizer && attendeeEmails.length >= 1 ? attendeeEmails.slice(1) : attendeeEmails;
+    const startMs = new Date(startIso).getTime();
+    const endMs = new Date(endIso).getTime();
+    const dateStr = new Date(startMs + IST_OFFSET_MS).toISOString().slice(0, 10);
+
+    if (!force) {
+      const { busyIntervals, freeSlots } = await this.findCommonFreeSlots(attendeeEmails, dateStr, Math.round((endMs - startMs) / 60000), callerOrg, includeOrganizer);
+      const conflict = busyIntervals.find((b) => startMs < b.end && endMs > b.start);
+      if (conflict) {
+        return {
+          success: false,
+          conflict: true,
+          conflictSubject: conflict.subject,
+          suggestedSlots: freeSlots.slice(0, 4),
+        };
+      }
+    }
+
+    if (!this.isConfigured) {
+      const newEvt = {
+        id: 'demo-evt-' + Date.now(),
+        subject: subject || 'Team Sync',
+        organizer: effectiveOrg,
+        organizerEmail: effectiveOrg.toLowerCase(),
+        attendees: Array.from(new Set([effectiveOrg.toLowerCase(), ...effectiveAttendees.map((e) => e.toLowerCase())])),
+        start: startIso,
+        end: endIso,
+        joinUrl: `https://teams.microsoft.com/l/meetup-join/webtual-${Date.now()}`,
+      };
+      this.demoEvents.push(newEvt);
+      return { success: true, event: newEvt, mode: 'demo' };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const payload = {
+      subject: subject || 'Teams Meeting',
+      body: { contentType: 'HTML', content: agenda || 'Scheduled via Webtual Meeting Assistant' },
+      start: { dateTime: new Date(startIso).toISOString(), timeZone: 'UTC' },
+      end: { dateTime: new Date(endIso).toISOString(), timeZone: 'UTC' },
+      attendees: effectiveAttendees.map((email) => ({ emailAddress: { address: email }, type: 'required' })),
+      isOnlineMeeting: true,
+      onlineMeetingProvider: 'teamsForBusiness',
+    };
+    const res = await axios.post(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(effectiveOrg)}/events`, payload, { headers });
+    return {
+      success: true,
+      event: {
+        id: res.data.id,
+        calendarOwner: effectiveOrg,
+        subject: res.data.subject,
+        start: startIso,
+        end: endIso,
+        attendees: attendeeEmails,
+        joinUrl: res.data.onlineMeeting?.joinUrl || res.data.webLink,
+      },
+      mode: 'live',
+    };
+  }
+
+  async rescheduleMeeting(organizerEmail, eventId, newStartIso, newEndIso) {
+    const org = (organizerEmail || this.defaultOrganizer).trim();
+    if (!this.isConfigured) {
+      const evt = this.demoEvents.find((e) => e.id === eventId);
+      if (!evt) return { success: false, error: 'Meeting not found' };
+      evt.start = newStartIso;
+      evt.end = newEndIso;
+      return { success: true, event: evt, mode: 'demo' };
+    }
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const payload = {
+      start: { dateTime: new Date(newStartIso).toISOString(), timeZone: 'UTC' },
+      end: { dateTime: new Date(newEndIso).toISOString(), timeZone: 'UTC' },
+    };
+    const res = await axios.patch(
+      `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(org)}/events/${encodeURIComponent(eventId)}`,
+      payload,
+      { headers }
+    );
+    return {
+      success: true,
+      event: {
+        id: res.data.id || eventId,
+        subject: res.data.subject,
+        start: newStartIso,
+        end: newEndIso,
+        joinUrl: res.data.onlineMeeting?.joinUrl || res.data.webLink || null,
+      },
+      mode: 'live',
+    };
+  }
+
+  async cancelMeeting(organizerEmail, eventId) {
+    const org = (organizerEmail || this.defaultOrganizer).trim();
+    if (!this.isConfigured) {
+      const idx = this.demoEvents.findIndex((e) => e.id === eventId);
+      if (idx === -1) return { success: false, error: 'Meeting not found' };
+      const [removed] = this.demoEvents.splice(idx, 1);
+      return { success: true, subject: removed.subject };
+    }
+    const token = await this.getGraphToken();
+    await axios.delete(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(org)}/events/${eventId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { success: true };
+  }
+
+  async getLastCompletedMeeting(userEmail) {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+    const nowMs = Date.now();
+    const weekAgoIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const nowIso = new Date(nowMs).toISOString();
+
+    if (!this.isConfigured) {
+      const past = this.demoEvents
+        .filter((e) => new Date(e.end).getTime() <= nowMs)
+        .sort((a, b) => new Date(b.end) - new Date(a.end));
+      const e = past[0] || this.demoEvents[0];
+      if (!e) return null;
+      return {
+        id: e.id,
+        subject: e.subject,
+        organizer: e.organizer,
+        organizerEmail: e.organizerEmail || targetEmail,
+        attendeesCount: e.attendees.length,
+        attendees: e.attendees.map((em) => ({ name: em.split('@')[0], email: em })),
+        start: e.start,
+        end: e.end,
+        timeLabel: `${this.formatTimeIst(e.start)} – ${this.formatTimeIst(e.end)} (IST)`,
+        joinUrl: e.joinUrl,
+        notes: 'Demo meeting agenda & sprint discussion.',
+      };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Prefer: 'outlook.timezone="India Standard Time"',
+    };
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(weekAgoIso)}&endDateTime=${encodeURIComponent(nowIso)}&$select=id,subject,start,end,organizer,attendees,bodyPreview,isCancelled,onlineMeeting&$orderby=end/dateTime desc&$top=15`;
+    const res = await axios.get(url, { headers });
+    const completed = (res.data.value || []).filter(
+      (e) =>
+        !e.isCancelled &&
+        !String(e.subject || '').toLowerCase().startsWith('canceled:') &&
+        new Date(e.end?.dateTime).getTime() <= nowMs
+    );
+    const e = completed[0];
+    if (!e) return null;
+
+    const attendeesList = (e.attendees || [])
+      .map((a) => ({
+        name: a.emailAddress?.name || a.emailAddress?.address || '',
+        email: a.emailAddress?.address || '',
+      }))
+      .filter((a) => a.email || a.name);
+
+    const rawNotes = String(e.bodyPreview || '').replace(/\s+/g, ' ').trim();
+    const cleanNotes = rawNotes && !rawNotes.startsWith('____') ? rawNotes.slice(0, 260) : '';
+    const dateStr = String(e.start?.dateTime || '').slice(0, 10);
+
+    return {
+      id: e.id,
+      subject: e.subject || 'Untitled Meeting',
+      organizer: e.organizer?.emailAddress?.name || targetEmail,
+      organizerEmail: e.organizer?.emailAddress?.address || targetEmail,
+      attendeesCount: attendeesList.length || 1,
+      attendees: attendeesList,
+      start: e.start?.dateTime,
+      end: e.end?.dateTime,
+      date: dateStr,
+      timeLabel: `${dateStr}, ${this.formatTimeIst(e.start?.dateTime)} – ${this.formatTimeIst(e.end?.dateTime)} (IST)`,
+      joinUrl: e.onlineMeeting?.joinUrl || null,
+      notes: cleanNotes,
+    };
+  }
+}
+
+module.exports = new GraphService();

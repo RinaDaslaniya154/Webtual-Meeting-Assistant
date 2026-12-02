@@ -1,0 +1,38 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d",
+  "packageName": "com.webtual.meetingassistant",
+  "developer": {
+    "name": "Webtual Technologies",
+    "websiteUrl": "https://webtual.com",
+    "privacyUrl": "https://webtual.com/privacy",
+    "termsOfUseUrl": "https://webtual.com/terms"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "Meeting Assistant",
+    "full": "Webtual Meeting Assistant"
+  },
+  "description": {
+    "short": "AI Calendar & Employee Meeting Scheduler for CEO",
+    "full": "Check employee meetings, find common free slots, and schedule Microsoft Teams meetings automatically."
+  },
+  "accentColor": "#4F46E5",
+  "staticTabs": [
+    {
+      "entityId": "webtualMeetingAssistantTab",
+      "name": "Meeting Assistant",
+      "contentUrl": "https://YOUR_HTTPS_DOMAIN/",
+      "websiteUrl": "https://YOUR_HTTPS_DOMAIN/",
+      "scopes": ["personal"]
+    }
+  ],
+  "permissions": ["identity", "messageTeamMembers"],
+  "devicePermissions": ["media"],
+  "validDomains": ["YOUR_HTTPS_DOMAIN"]
+}

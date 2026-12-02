@@ -1,0 +1,494 @@
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+const graphService = require('./graphService');
+require('dotenv').config();
+
+class MeetingBrain {
+  constructor() {
+    this.geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+    this.isGemini = Boolean(this.geminiKey && (this.geminiKey.startsWith('AQ.') || this.geminiKey.startsWith('AIza')));
+    if (this.isGemini) {
+      this.genAI = new GoogleGenerativeAI(this.geminiKey);
+      this.modelName = 'gemini-3.1-flash-lite';
+      console.log('✅ Gemini AI Connected for Webtual Meeting Assistant');
+    } else {
+      console.log('ℹ️ Gemini API key not set — running Built-in Smart Meeting Rule Engine');
+    }
+    this.sessions = new Map();
+  }
+
+  getTools() {
+    return [
+      {
+        functionDeclarations: [
+          {
+            name: 'get_my_team',
+            description: 'List all employees reporting under the logged-in user in the organization hierarchy.',
+            parameters: { type: 'OBJECT', properties: {} },
+          },
+          {
+            name: 'get_my_schedule',
+            description: 'Get the CEO or logged-in user schedule/meetings for today, tomorrow, or a specific YYYY-MM-DD date.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
+              },
+            },
+          },
+          {
+            name: 'check_employee_schedule',
+            description: 'Check a specific employee meetings and busy times for today, tomorrow, or a YYYY-MM-DD date.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                employeeName: { type: 'STRING', description: 'Employee name or email (e.g. "Rina", "Bhargav")' },
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
+              },
+              required: ['employeeName'],
+            },
+          },
+          {
+            name: 'find_common_free_slots',
+            description: 'Find common free time slots across one or more employees and the CEO.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                employees: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: 'List of employee names or emails (e.g. ["Rina", "Bhargav"])',
+                },
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
+                durationMinutes: { type: 'NUMBER', description: 'Meeting duration in minutes (default 30)' },
+              },
+              required: ['employees'],
+            },
+          },
+          {
+            name: 'book_teams_meeting',
+            description: 'Book a Microsoft Teams meeting with one or more employees on a specific date and time.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                employees: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: 'Employee names or emails to invite',
+                },
+                subject: { type: 'STRING', description: 'Meeting title/topic' },
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
+                startTime24: { type: 'STRING', description: 'Start time in 24-hour HH:MM IST format (e.g. "16:00" for 4 PM)' },
+                durationMinutes: { type: 'NUMBER', description: 'Duration in minutes (default 30)' },
+              },
+              required: ['employees', 'subject', 'startTime24'],
+            },
+          },
+          {
+            name: 'cancel_meeting',
+            description: 'Cancel a meeting by subject or ID.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                subjectOrId: { type: 'STRING', description: 'Meeting subject or event ID to cancel' },
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow"' },
+              },
+              required: ['subjectOrId'],
+            },
+          },
+          {
+            name: 'reschedule_meeting',
+            description: 'Move or reschedule an existing meeting to a new date and/or time.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                subjectOrTime: { type: 'STRING', description: 'Existing meeting subject OR time like "3 PM" or "03:00 pm"' },
+                fromDate: { type: 'STRING', description: 'Original date like "today", "tomorrow", or "YYYY-MM-DD"' },
+                newDate: { type: 'STRING', description: 'New target date like "today", "tomorrow", or "YYYY-MM-DD"' },
+                newStartTime24: { type: 'STRING', description: 'New start time in 24-hour HH:MM IST format (e.g. "16:00" for 4 PM)' },
+                durationMinutes: { type: 'NUMBER', description: 'Optional new duration in minutes' },
+              },
+              required: ['subjectOrTime', 'newStartTime24'],
+            },
+          },
+          {
+            name: 'summarize_last_meeting',
+            description: 'Get details summary of the user most recently completed meeting (topic, time, organizer, attendees, agenda/notes).',
+            parameters: { type: 'OBJECT', properties: {} },
+          },
+        ],
+      },
+    ];
+  }
+
+  _buildIstRange(dateInput, startTime24 = '11:00', durationMinutes = 30) {
+    const dateStr = graphService.resolveDateInput(dateInput);
+    const [hh, mm] = String(startTime24 || '11:00').split(':').map((n) => parseInt(n, 10) || 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    const startLocal = `${dateStr}T${pad(hh)}:${pad(mm)}:00+05:30`;
+    const startMs = new Date(startLocal).getTime();
+    const endMs = startMs + (durationMinutes || 30) * 60 * 1000;
+    return {
+      dateStr,
+      startIso: new Date(startMs).toISOString(),
+      endIso: new Date(endMs).toISOString(),
+    };
+  }
+
+  async executeTool(fnName, args = {}, organizerEmail) {
+    if (fnName === 'get_my_team') {
+      const team = await graphService.getSubordinates(organizerEmail);
+      if (!team.length) {
+        return { reply: `👥 No employees report under **${organizerEmail}** in the hierarchy. You can manage your own calendar.` };
+      }
+      const list = team.map((t) => `• **${t.displayName}** (${t.jobTitle}) — \`${t.mail}\``).join('\n');
+      return { reply: `👥 **Employees Under You (${team.length}):**\n${list}` };
+    }
+
+    if (fnName === 'get_my_schedule') {
+      const dateInput = args.date || 'today';
+      const data = await graphService.getUserMeetings(organizerEmail, dateInput);
+      const label = dateInput.toLowerCase() === 'tomorrow' ? 'Tomorrow' : (dateInput.toLowerCase() === 'today' ? 'Today' : data.date);
+      if (!data.events.length) {
+        return { reply: `📅 You have **no meetings** scheduled for **${label}** (${data.date}). You are completely free!`, cards: [] };
+      }
+      return {
+        reply: `📅 **Your Schedule for ${label} (${data.events.length} Meeting${data.events.length > 1 ? 's' : ''})**`,
+        cards: data.events,
+      };
+    }
+
+    if (fnName === 'check_employee_schedule') {
+      const resolved = await graphService.resolveEmployeeEmails([args.employeeName]);
+      if (!resolved.length) {
+        return { reply: `🔍 Could not find any employee matching **"${args.employeeName}"**.` };
+      }
+      const emp = resolved[0];
+      const access = await graphService.checkHierarchyAccess(organizerEmail, [emp]);
+      if (!access.allowed) {
+        return {
+          reply: `🔒 **Access Denied (Hierarchy Policy):** You can only view schedules for yourself or employees under you. **${emp.displayName}** does not report under you.`,
+        };
+      }
+      const [sched, free] = await Promise.all([
+        graphService.getUserMeetings(emp.mail, args.date || 'today'),
+        graphService.findCommonFreeSlots([emp.mail], args.date || 'today', 30, organizerEmail),
+      ]);
+      const busyText = sched.events.length
+        ? sched.events.map((e) => `• **${e.timeLabel}:** ${e.subject}`).join('\n')
+        : '• *No meetings scheduled (Completely free!)*';
+      return {
+        reply: `👤 **${emp.displayName}'s Schedule (${sched.date}):**\n${busyText}\n\n✅ **Available Free Slots (Click to book):**`,
+        slots: free.freeSlots.map((s) => ({ ...s, attendees: [emp.mail], attendeeNames: [emp.displayName] })),
+      };
+    }
+
+    if (fnName === 'find_common_free_slots') {
+      const resolved = await graphService.resolveEmployeeEmails(args.employees || []);
+      if (!resolved.length) {
+        return { reply: `🔍 Please specify valid employee names (e.g., Rina, Bhargav, Amit).` };
+      }
+      const emails = resolved.map((r) => r.mail);
+      const names = resolved.map((r) => r.displayName);
+      const access = await graphService.checkHierarchyAccess(organizerEmail, resolved);
+      if (!access.allowed) {
+        return {
+          reply: `🔒 **Access Denied (Hierarchy Policy):** You can only check availability for employees under you. Not authorized for: **${access.unauthorized.join(', ')}**.`,
+        };
+      }
+      const includeMe = Boolean(args.includeMe);
+      const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 30, organizerEmail, includeMe);
+      if (!res.freeSlots.length) {
+        return { reply: `⚠️ No common ${args.durationMinutes || 30}-min free slots found on **${res.date}** for **${names.join(', ')}**.` };
+      }
+      return {
+        reply: `🟢 **Common Free Slots on ${res.date}** for **${names.join(', ')}** *(Click any slot to pick time & book)*:`,
+        slots: res.freeSlots.map((s) => ({ ...s, attendees: emails, attendeeNames: names, includeMe })),
+      };
+    }
+
+    if (fnName === 'book_teams_meeting') {
+      const resolved = await graphService.resolveEmployeeEmails(args.employees || []);
+      if (!resolved.length) {
+        return { reply: `🔍 Could not find employees matching: **${(args.employees || []).join(', ')}**.` };
+      }
+      const emails = resolved.map((r) => r.mail);
+      const names = resolved.map((r) => r.displayName);
+      const access = await graphService.checkHierarchyAccess(organizerEmail, resolved);
+      if (!access.allowed) {
+        return {
+          reply: `🔒 **Access Denied (Hierarchy Policy):** You can only book meetings for employees reporting under you. Not authorized for: **${access.unauthorized.join(', ')}**.`,
+        };
+      }
+      const { dateStr, startIso, endIso } = this._buildIstRange(args.date || 'today', args.startTime24 || '16:00', args.durationMinutes || 30);
+
+      const booking = await graphService.bookTeamsMeeting({
+        organizerEmail,
+        attendeeEmails: emails,
+        subject: args.subject || 'CEO Team Sync',
+        startIso,
+        endIso,
+      });
+
+      if (!booking.success && booking.conflict) {
+        return {
+          reply: `⚠️ **Conflict Detected!** Someone is already busy with **"${booking.conflictSubject}"** at that time on **${dateStr}**.\n\n💡 **Suggested Common Free Slots (Click to book):**`,
+          slots: (booking.suggestedSlots || []).map((s) => ({
+            ...s,
+            attendees: emails,
+            attendeeNames: names,
+            suggestedSubject: args.subject || 'CEO Team Sync',
+          })),
+        };
+      }
+
+      const evt = booking.event;
+      const orgResolved = await graphService.resolveEmployeeEmails([organizerEmail]);
+      const orgObj = orgResolved[0] || { displayName: organizerEmail, mail: organizerEmail };
+      return {
+        reply: `✅ **Teams Meeting Booked Successfully!**\n• **Topic:** ${evt.subject}\n• **Date:** ${dateStr}\n• **Time:** ${graphService.formatTimeIst(startIso)} – ${graphService.formatTimeIst(endIso)} (IST)\n• **Attendees:** ${names.join(', ')}`,
+        cards: [
+          {
+            id: evt.id,
+            subject: evt.subject,
+            organizer: orgObj.displayName,
+            organizerEmail: orgObj.mail,
+            attendeesCount: names.length + 1,
+            attendees: resolved.map((r) => ({ name: r.displayName, email: r.mail })),
+            timeLabel: `${graphService.formatTimeIst(startIso)} – ${graphService.formatTimeIst(endIso)} (IST)`,
+            joinUrl: evt.joinUrl,
+          },
+        ],
+      };
+    }
+
+    if (fnName === 'cancel_meeting') {
+      const sched = await graphService.getUserMeetings(organizerEmail, args.date || 'today');
+      const targetLower = (args.subjectOrId || '').toLowerCase();
+      const match = sched.events.find((e) => e.id === args.subjectOrId || e.subject.toLowerCase().includes(targetLower));
+      if (!match) {
+        return { reply: `🔍 No meeting found matching **"${args.subjectOrId}"** on **${sched.date}**.` };
+      }
+      await graphService.cancelMeeting(organizerEmail, match.id);
+      return { reply: `🗑️ **Meeting Cancelled:** *${match.subject}* (${match.timeLabel}). Attendees have been notified.` };
+    }
+
+    if (fnName === 'reschedule_meeting') {
+      const fromDate = args.fromDate || 'today';
+      const sched = await graphService.getUserMeetings(organizerEmail, fromDate);
+      const q = String(args.subjectOrTime || '').trim().toLowerCase();
+      const normTime = q.replace(/^(\d{1,2})\s*(am|pm)$/i, (_, h, ap) => `${h.padStart(2, '0')}:00 ${ap.toLowerCase()}`);
+      const match = sched.events.find(
+        (e) =>
+          e.id === args.subjectOrTime ||
+          e.subject.toLowerCase().includes(q) ||
+          (e.timeLabel || '').toLowerCase().includes(q) ||
+          (e.timeLabel || '').toLowerCase().includes(normTime)
+      );
+      if (!match) {
+        return { reply: `🔍 No meeting found matching **"${args.subjectOrTime}"** on **${sched.date}**.` };
+      }
+      const origDurMin = Math.max(15, Math.round((new Date(match.end) - new Date(match.start)) / 60000) || 30);
+      const durMin = args.durationMinutes || origDurMin;
+      const { dateStr, startIso, endIso } = this._buildIstRange(args.newDate || fromDate, args.newStartTime24, durMin);
+      const updated = await graphService.rescheduleMeeting(organizerEmail, match.id, startIso, endIso);
+      const newLabel = `${graphService.formatTimeIst(startIso)} – ${graphService.formatTimeIst(endIso)} (IST)`;
+      return {
+        reply: `✅ **Teams Meeting Rescheduled Successfully!**\n• **Topic:** ${match.subject}\n• **New Date:** ${dateStr}\n• **New Time:** ${newLabel}`,
+        cards: [
+          {
+            id: match.id,
+            subject: match.subject,
+            organizer: match.organizer,
+            organizerEmail: match.organizerEmail,
+            attendeesCount: match.attendeesCount,
+            attendees: match.attendees || [],
+            timeLabel: `${dateStr}, ${newLabel}`,
+            joinUrl: updated.event?.joinUrl || match.joinUrl,
+          },
+        ],
+      };
+    }
+
+    if (fnName === 'summarize_last_meeting') {
+      const m = await graphService.getLastCompletedMeeting(organizerEmail);
+      if (!m) {
+        return { reply: `🔍 No completed meetings found in the last 7 days for **${organizerEmail}**.` };
+      }
+      const durMin = Math.max(15, Math.round((new Date(m.end) - new Date(m.start)) / 60000) || 30);
+      const attNames = (m.attendees || []).map((a) => a.name || a.email).join(', ') || m.organizer;
+      const notesLine = m.notes ? `\n• **Agenda / Notes:** ${m.notes}` : '';
+      return {
+        reply: `📄 **Last Meeting Summary**\n• **Topic:** ${m.subject}\n• **When:** ${m.timeLabel} (${durMin} min)\n• **Organizer:** ${m.organizer}\n• **Attendees (${m.attendeesCount}):** ${attNames}${notesLine}`,
+        cards: [m],
+      };
+    }
+
+    return { reply: 'How can I help you manage your meetings today?' };
+  }
+
+  async _tryLocalIntent(userMessage, organizerEmail) {
+    const lower = userMessage.toLowerCase();
+    if (/\b(book|schedule\s+a|create|set\s+up|cancel|delete|reschedule)\b/i.test(lower)) {
+      return null;
+    }
+
+    const dateRegex =
+      /(after\s+\d+\s+days?|\b(?:today|tomorrow|tommorow|tomorow|tommoro|tmrw|kale|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b)/i;
+    const dateMatch = lower.match(dateRegex)?.[0] || null;
+    const normDate = dateMatch && /^(tommorow|tomorow|tommoro|tmrw|kale)$/i.test(dateMatch) ? 'tomorrow' : dateMatch;
+
+    if (lower.includes('summarize') && lower.includes('last meeting')) {
+      return await this.executeTool('summarize_last_meeting', {}, organizerEmail);
+    }
+    if (lower.includes('team') && lower.includes('hierarchy')) {
+      return await this.executeTool('get_my_team', {}, organizerEmail);
+    }
+    if (lower.includes('free')) {
+      const m = userMessage.match(/\bfree\s+(?:slots?|times?)?\s*(.*?)\s*\bfor\s+(.+?)(?:\s+(?:today|tomorrow|tommorow|tomorow|tommoro|tmrw|kale|on|after)\b|$)/i);
+      const middle = (m?.[1] || '').trim();
+      // If there's an unrecognized word/typo before "for" (and no valid date matched), let Gemini AI understand it!
+      if (middle && !dateMatch) return null;
+      const rawNames = m ? m[2] : '';
+      const includeMe = /\b(me|myself)\b/i.test(rawNames) || /\bwith\s+me\b/i.test(lower);
+      const employees = rawNames.split(/,|\band\b|&/i).map((s) => s.trim()).filter((s) => s && !/^(me|myself)$/i.test(s));
+      if (employees.length) {
+        const resolved = await graphService.resolveEmployeeEmails(employees);
+        if (resolved.length < employees.length) return null;
+        return await this.executeTool('find_common_free_slots', { employees, date: normDate || 'today', includeMe }, organizerEmail);
+      }
+    }
+    const checkMatch = userMessage.match(/(?:check|show)\s+([a-z\s.]+?)(?:'s|s)?\s+schedule(?:\s+(.*))?$/i);
+    if (checkMatch && !/\bmy\b/i.test(checkMatch[1])) {
+      const tail = (checkMatch[2] || '').trim();
+      if (tail && !dateMatch) return null;
+      return await this.executeTool('check_employee_schedule', { employeeName: checkMatch[1].trim(), date: normDate || 'today' }, organizerEmail);
+    }
+    if (/\bmy\b/.test(lower) && (lower.includes('meeting') || lower.includes('schedule')) && dateMatch) {
+      return await this.executeTool('get_my_schedule', { date: normDate }, organizerEmail);
+    }
+    return null;
+  }
+
+  async processMessageStream(sessionId, userMessage, context = {}, onChunk = () => { }, onStatus = () => { }) {
+    if (!this.sessions.has(sessionId)) {
+      this.sessions.set(sessionId, []);
+    }
+    const history = this.sessions.get(sessionId);
+    const organizerEmail = context.userEmail || graphService.defaultOrganizer;
+
+    // Fast-path for direct schedule / free-slot / hierarchy queries (avoids Gemini 503 wait)
+    try {
+      onStatus('⏳ Checking Microsoft Teams & Calendars...');
+      const fastResult = await this._tryLocalIntent(userMessage, organizerEmail);
+      if (fastResult) {
+        history.push({ role: 'user', parts: [{ text: userMessage }] });
+        history.push({ role: 'model', parts: [{ text: fastResult.reply }] });
+        return fastResult;
+      }
+    } catch (fastErr) {
+      const status = fastErr.response?.status;
+      if (status === 403 || status === 401) {
+        return {
+          reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for \`Webtual-Meeting-Assistant\`. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
+        };
+      }
+    }
+
+    const todayStr = graphService.getDateString(0);
+    const tomorrowStr = graphService.getDateString(1);
+
+    const systemInstruction = `You are "Webtual Meeting Assistant", the personal AI Calendar & Teams Copilot for the CEO of Webtual.
+Today's Date (IST): ${todayStr}. Tomorrow's Date (IST): ${tomorrowStr}.
+Active CEO Email: ${organizerEmail}.
+
+Rules:
+- Use your tools to check the CEO's schedule, check employee calendars, find common free slots, book Microsoft Teams meetings, or cancel meetings.
+- Always convert relative times like "4 PM" into 24-hour HH:MM format ("16:00") when calling book_teams_meeting.
+- Keep replies concise, executive-friendly, and direct.`;
+
+    if (this.isGemini) {
+      if (!this._modelCooldown) this._modelCooldown = new Map();
+      const now = Date.now();
+      const candidates = [this.modelName, 'gemini-3.1-flash-lite-preview']
+        .filter((m) => (this._modelCooldown.get(m) || 0) < now);
+
+      for (const modelName of candidates) {
+        try {
+          const model = this.genAI.getGenerativeModel({
+            model: modelName,
+            systemInstruction,
+            tools: this.getTools(),
+          });
+          const chat = model.startChat({ history: history.slice(-8) });
+          onStatus('⏳ Checking Microsoft Teams & Calendars...');
+          const result = await Promise.race([
+            chat.sendMessage(userMessage),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 5000)),
+          ]);
+          const calls = result.response.functionCalls ? result.response.functionCalls() : [];
+
+          if (calls && calls.length > 0) {
+            const call = calls[0];
+            try {
+              const toolOut = await this.executeTool(call.name, call.args || {}, organizerEmail);
+              history.push({ role: 'user', parts: [{ text: userMessage }] });
+              history.push({ role: 'model', parts: [{ text: toolOut.reply }] });
+              return toolOut;
+            } catch (toolErr) {
+              const status = toolErr.response?.status;
+              const msg = toolErr.response?.data?.error?.message || toolErr.message;
+              if (status === 403 || status === 401) {
+                return {
+                  reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for \`Webtual-Meeting-Assistant\`. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
+                };
+              }
+              return { reply: `⚠️ **Graph API Error:** ${msg}` };
+            }
+          }
+
+          const text = result.response.text();
+          if (text) {
+            onChunk(text);
+            history.push({ role: 'user', parts: [{ text: userMessage }] });
+            history.push({ role: 'model', parts: [{ text }] });
+            return { reply: text };
+          }
+        } catch (err) {
+          this._modelCooldown.set(modelName, Date.now() + 2 * 60 * 1000);
+          console.warn(`Gemini model [${modelName}] failed:`, err.message);
+        }
+      }
+    }
+
+    return {
+      reply: `I can check your schedule, inspect any employee's availability, find common free slots, or book a Teams meeting. Try: *"What are my meetings today?"*`,
+    };
+  }
+
+  async transcribeAudio(base64Audio, mimeType = 'audio/webm') {
+    if (!this.isGemini) {
+      throw new Error('Gemini AI key not configured for audio transcription');
+    }
+    for (const modelName of [this.modelName, 'gemini-3.1-flash-lite-preview']) {
+      try {
+        const model = this.genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent([
+          {
+            inlineData: {
+              mimeType: mimeType.split(';')[0] || 'audio/webm',
+              data: base64Audio,
+            },
+          },
+          'Transcribe this voice command accurately into clean English text for a meeting scheduling assistant. Return ONLY the transcribed text, nothing else.',
+        ]);
+        const text = (result.response.text() || '').trim();
+        if (text) return text;
+      } catch (err) {
+        console.warn(`Audio transcribe [${modelName}] failed:`, err.message);
+      }
+    }
+    throw new Error('Could not transcribe audio');
+  }
+}
+
+module.exports = new MeetingBrain();
