@@ -235,7 +235,6 @@ class GraphService {
 
       if (!match && clean.length >= 4) {
         let bestDist = 4;
-        const cleanFirst = clean.split(/\s+/)[0];
         for (const u of allUsers) {
           const full = (u.displayName || '').toLowerCase().trim();
           const fullDist = this._editDistance(clean, full);
@@ -243,14 +242,20 @@ class GraphService {
             bestDist = fullDist;
             match = u;
           }
-          const tokens = full.split(/\s+/).filter(Boolean);
-          for (const tok of tokens) {
-            const d1 = this._editDistance(clean, tok);
-            const d2 = cleanFirst.length >= 4 ? this._editDistance(cleanFirst, tok) : 99;
-            const d = Math.min(d1, d2);
-            if (d < bestDist && d <= (Math.min(clean.length, tok.length) >= 6 ? 2 : 1)) {
-              bestDist = d;
-              match = u;
+        }
+        if (!match) {
+          bestDist = 3;
+          const cleanFirst = clean.split(/\s+/)[0];
+          for (const u of allUsers) {
+            const tokens = (u.displayName || '').toLowerCase().split(/\s+/).filter(Boolean);
+            for (const tok of tokens) {
+              const d1 = this._editDistance(clean, tok);
+              const d2 = cleanFirst.length >= 4 ? this._editDistance(cleanFirst, tok) : 99;
+              const d = Math.min(d1, d2);
+              if (d < bestDist && d <= (Math.min(clean.length, tok.length) >= 6 ? 2 : 1)) {
+                bestDist = d;
+                match = u;
+              }
             }
           }
         }
