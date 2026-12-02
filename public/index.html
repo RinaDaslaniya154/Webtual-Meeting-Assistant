@@ -342,6 +342,53 @@
     .cap-title { font-size: 13.5px; font-weight: 700; color: #4338ca; margin-bottom: 5px; }
     .cap-desc { font-size: 12.2px; color: #475569; line-height: 1.5; }
 
+    /* Modern Capabilities 2x2 Cards */
+    .cap-head-row { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .cap-head-ico {
+      width: 38px; height: 38px; border-radius: 10px; background: #eef0ff; color: #5b5fc7;
+      display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+    }
+    .cap-pro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .cap-pro-card {
+      position: relative; border-radius: 16px; border: 1px solid #e5e7f0; padding: 18px;
+      background: #ffffff; box-shadow: 0 4px 16px rgba(30, 27, 75, 0.05);
+      display: flex; gap: 14px; align-items: flex-start; overflow: hidden;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .cap-pro-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(30, 27, 75, 0.09); }
+    .cap-pro-card.c-purple { background: linear-gradient(135deg, #ffffff 45%, #f2edff 100%); }
+    .cap-pro-card.c-blue { background: linear-gradient(135deg, #ffffff 45%, #eaf5ff 100%); }
+    .cap-pro-card.c-peach { background: linear-gradient(135deg, #ffffff 45%, #fff0eb 100%); }
+    .cap-pro-card.c-mint { background: linear-gradient(135deg, #ffffff 45%, #e8fbf3 100%); }
+    .cap-ico-box {
+      width: 48px; height: 48px; border-radius: 13px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 24px;
+      box-shadow: 0 4px 12px rgba(30, 27, 75, 0.08);
+    }
+    .cap-ico-box.purple { background: linear-gradient(135deg, #eef0ff, #ddd6fe); }
+    .cap-ico-box.blue { background: linear-gradient(135deg, #e0f2fe, #bae6fd); }
+    .cap-ico-box.peach { background: linear-gradient(135deg, #ede9fe, #fce7f3); }
+    .cap-ico-box.mint { background: linear-gradient(135deg, #dcfce7, #a7f3d0); }
+    .cap-pro-body { flex: 1; min-width: 0; }
+    .cap-pro-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .cap-pro-title { font-size: 14.5px; font-weight: 700; color: #111827; }
+    .cap-badge {
+      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .cb-green { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .cb-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .cb-peach { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+    .cb-mint { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .cap-pro-desc { font-size: 12.4px; color: #475569; line-height: 1.52; margin-bottom: 12px; }
+    .cap-try-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #ffffff; color: #4f46e5; border: 1px solid #d8dcf0;
+      border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 600;
+      cursor: pointer; box-shadow: 0 2px 6px rgba(30, 27, 75, 0.05); transition: all 0.15s ease;
+    }
+    .cap-try-btn:hover { background: #5b5fc7; color: #ffffff; border-color: #5b5fc7; }
+    @media (max-width: 720px) { .cap-pro-grid { grid-template-columns: 1fr; } }
+
     /* Booking Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
@@ -544,25 +591,62 @@
 
       <!-- Capabilities Tab -->
       <section id="tab-capabilities" class="tab-pane">
-        <div class="info-wrap">
-          <div class="info-h">Capabilities</div>
-          <p class="info-p">Webtual Meeting Assistant connects live with Microsoft Graph &amp; Teams to automate executive and manager scheduling.</p>
-          <div class="cap-grid">
-            <div class="cap-card">
-              <div class="cap-title">📅 Live Schedule &amp; Attendees</div>
-              <div class="cap-desc">View today's, tomorrow's, or any date's Teams meetings with organizer photos, attendee pills, and instant Join links.</div>
+        <div class="info-wrap" style="max-width:940px;">
+          <div class="cap-head-row">
+            <div class="cap-head-ico">📚</div>
+            <div>
+              <div class="info-h" style="margin-bottom:2px;">Capabilities</div>
+              <p class="info-p" style="margin-bottom:0;">Webtual Meeting Assistant connects live with Microsoft Graph &amp; Teams to automate executive and manager scheduling.</p>
             </div>
-            <div class="cap-card">
-              <div class="cap-title">🕒 Common Free Slots</div>
-              <div class="cap-desc">Find merged free availability across multiple team members for today, tomorrow, or any future date.</div>
+          </div>
+
+          <div class="cap-pro-grid">
+            <div class="cap-pro-card c-purple">
+              <div class="cap-ico-box purple">📅</div>
+              <div class="cap-pro-body">
+                <div class="cap-pro-top">
+                  <div class="cap-pro-title">Live Schedule &amp; Attendees</div>
+                  <span class="cap-badge cb-green">🟢 Live Graph</span>
+                </div>
+                <div class="cap-pro-desc">View today's, tomorrow's, or any date's Teams meetings with organizer photos, attendee pills, and instant Join links.</div>
+                <button class="cap-try-btn" onclick="ask('What are my meetings today?')">Try Now →</button>
+              </div>
             </div>
-            <div class="cap-card">
-              <div class="cap-title">🎥 1-Click Teams Booking</div>
-              <div class="cap-desc">Select any free slot, pick exact Start Time &amp; Duration, and automatically send Outlook + Teams invites.</div>
+
+            <div class="cap-pro-card c-blue">
+              <div class="cap-ico-box blue">🕒</div>
+              <div class="cap-pro-body">
+                <div class="cap-pro-top">
+                  <div class="cap-pro-title">Common Free Slots</div>
+                  <span class="cap-badge cb-blue">⚡ Smart Availability</span>
+                </div>
+                <div class="cap-pro-desc">Find merged free availability across multiple team members for today, tomorrow, or any future date.</div>
+                <button class="cap-try-btn" onclick="prefillPrompt('Find common free slots today for ')">Try Now →</button>
+              </div>
             </div>
-            <div class="cap-card">
-              <div class="cap-title">🔒 Org Hierarchy Security</div>
-              <div class="cap-desc">Enforces Microsoft 365 Manager → Direct Reports policy so schedules stay private to authorized leads.</div>
+
+            <div class="cap-pro-card c-peach">
+              <div class="cap-ico-box peach">🎥</div>
+              <div class="cap-pro-body">
+                <div class="cap-pro-top">
+                  <div class="cap-pro-title">1-Click Teams Booking</div>
+                  <span class="cap-badge cb-peach">🚀 Quick Action</span>
+                </div>
+                <div class="cap-pro-desc">Select any free slot, pick exact Start Time &amp; Duration, and automatically send Outlook + Teams invites.</div>
+                <button class="cap-try-btn" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">Try Now →</button>
+              </div>
+            </div>
+
+            <div class="cap-pro-card c-mint">
+              <div class="cap-ico-box mint">🛡️</div>
+              <div class="cap-pro-body">
+                <div class="cap-pro-top">
+                  <div class="cap-pro-title">Org Hierarchy Security</div>
+                  <span class="cap-badge cb-mint">🔒 Secure Access</span>
+                </div>
+                <div class="cap-pro-desc">Enforces Microsoft 365 Manager → Direct Reports policy so schedules stay private to authorized leads.</div>
+                <button class="cap-try-btn" onclick="ask('Show my team hierarchy')">Try Now →</button>
+              </div>
             </div>
           </div>
         </div>
@@ -571,7 +655,6 @@
       <!-- About Tab -->
       <section id="tab-about" class="tab-pane">
         <div class="info-wrap">
-          <img src="/hero-banner.jpg" alt="Webtual Meeting Assistant AI" style="width:100%;max-width:540px;border-radius:16px;box-shadow:0 10px 28px rgba(30,27,75,0.12);margin-bottom:18px;display:block;" />
           <div class="info-h">About Webtual Meeting Assistant</div>
           <p class="info-p">Built by Webtual Technologies as a Microsoft Teams Personal App powered by Gemini AI and Microsoft Graph API.</p>
           <div class="cap-card" style="max-width:480px;">
