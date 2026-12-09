@@ -1412,6 +1412,10 @@
     </div>
 
     <div class="top-right">
+      <div id="authUserPill" style="display:none; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:12px; font-weight:600; border:1px solid #c7d2fe;">
+        <span id="authUserLabel"></span>
+        <a href="/auth/logout" style="color:#dc2626; text-decoration:none; font-weight:700; margin-left:4px;" title="Sign out">Sign out</a>
+      </div>
       <select id="demoUserSelect" onchange="switchDemoUser()"
         style="display:none; padding:5px 9px; border-radius:8px; border:1px solid #c7d2fe; font-size:12px; background:#fff; font-weight:600;">
         <option value="ashah@webtual.com">Ankit Shah (CEO)</option>
@@ -1423,6 +1427,21 @@
       <button class="icon-btn" onclick="location.reload()" title="Refresh">🔄 Refresh</button>
     </div>
   </header>
+
+  <!-- Chrome Microsoft Sign-In Gate -->
+  <div id="authGate" style="display:none; position:fixed; inset:0; z-index:9999; background:linear-gradient(135deg,#eef2ff 0%,#f8fafc 55%,#e0e7ff 100%); align-items:center; justify-content:center; padding:24px;">
+    <div style="max-width:420px; width:100%; background:#ffffff; border:1px solid #e2e8f0; border-radius:20px; padding:34px 28px; text-align:center; box-shadow:0 20px 45px rgba(15,23,42,0.12);">
+      <div style="width:56px; height:56px; margin:0 auto 14px; border-radius:16px; background:linear-gradient(135deg,#4f46e5,#6366f1); color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px;">🔒</div>
+      <h2 style="margin:0 0 8px; font-size:20px; color:#0f172a; font-weight:700;">Webtual Meeting Assistant</h2>
+      <p style="margin:0 0 22px; font-size:13.5px; color:#475569; line-height:1.55;">
+        Sign in with your <strong>@webtual.com</strong> Microsoft account to view your personal schedule, team free slots, and email summary.
+      </p>
+      <a href="/auth/login" style="display:inline-flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:12px 18px; border-radius:12px; background:#4f46e5; color:#fff; font-weight:600; font-size:14px; text-decoration:none; box-shadow:0 6px 18px rgba(79,70,229,0.28);">
+        <span>🔐 Sign in with Microsoft</span>
+      </a>
+      <p style="margin:14px 0 0; font-size:11.5px; color:#94a3b8;">Protected by Microsoft Entra ID &amp; Webtual Organization Access</p>
+    </div>
+  </div>
 
   <div class="workspace">
     <!-- Left Sidebar -->
@@ -1679,12 +1698,17 @@
     }
 
     (async function initTeams() {
+      let inTeams = false;
       try {
         if (window.microsoftTeams && microsoftTeams.app) {
-          await microsoftTeams.app.initialize();
+          await Promise.race([
+            microsoftTeams.app.initialize(),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Teams init timeout')), 1000)),
+          ]);
           const ctx = await microsoftTeams.app.getContext();
-          if (ctx && ctx.user) {
-            activeUserEmail = ctx.user.userPrincipalName || '';
+          if (ctx && ctx.user && ctx.user.userPrincipalName) {
+            inTeams = true;
+            activeUserEmail = ctx.user.userPrincipalName;
             activeUserName = ctx.user.displayName || '';
           }
         }
@@ -1695,10 +1719,21 @@
         const st = await res.json();
         document.getElementById('modePill').textContent =
           st.graphMode === 'live' ? '🟢 Graph Live' : '🟡 Demo Mode';
-        if (!activeUserEmail) {
+
+        if (inTeams) {
+          // Inside Microsoft Teams — already authenticated by Teams SSO context
+        } else if (st.authUser && st.authUser.email) {
+          activeUserEmail = st.authUser.email;
+          activeUserName = st.authUser.name || st.authUser.email;
+          const pill = document.getElementById('authUserPill');
+          document.getElementById('authUserLabel').textContent = '👤 ' + activeUserName;
+          pill.style.display = 'inline-flex';
+        } else if (st.graphMode === 'live') {
+          // Outside Teams without Microsoft login — lock UI behind Sign-In Gate
+          document.getElementById('authGate').style.display = 'flex';
+          return;
+        } else {
           activeUserEmail = st.defaultOrganizer || 'ashah@webtual.com';
-        }
-        if (st.graphMode !== 'live') {
           const sel = document.getElementById('demoUserSelect');
           sel.style.display = 'inline-block';
           activeUserEmail = sel.value;

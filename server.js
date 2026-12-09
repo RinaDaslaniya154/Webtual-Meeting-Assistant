@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const crypto = require('crypto');
+const { ConfidentialClientApplication } = require('@azure/msal-node');
 require('dotenv').config();
 
 const graphService = require('./graphService');
@@ -8,6 +10,53 @@ const meetingBrain = require('./meetingBrain');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+app.set('trust proxy', 1);
+
+const SESSION_COOKIE = 'wma_session';
+const SESSION_SECRET = process.env.CLIENT_SECRET || 'webtual-local-session-secret';
+
+function getMsalAuthClient() {
+  if (!graphService.isConfigured) return null;
+  return new ConfidentialClientApplication({
+    auth: {
+      clientId: process.env.CLIENT_ID.trim(),
+      authority: `https://login.microsoftonline.com/${process.env.TENANT_ID.trim()}`,
+      clientSecret: process.env.CLIENT_SECRET.trim(),
+    },
+  });
+}
+
+function getBaseUrl(req) {
+  const host = req.get('host') || `localhost:${PORT}`;
+  if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+    return `${req.protocol}://${host}`;
+  }
+  return (process.env.APP_BASE_URL || `${req.protocol}://${host}`).replace(/\/+$/, '');
+}
+
+function signSession(payload) {
+  const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function parseSession(req) {
+  const rawCookie = req.headers.cookie || '';
+  const match = rawCookie.split(';').map((c) => c.trim()).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+  if (!match) return null;
+  const token = decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
+  const [data, sig] = token.split('.');
+  if (!data || !sig) return null;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  if (sig !== expected) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (parsed.exp && Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 app.use(cors());
 app.use((req, res, next) => {
@@ -22,12 +71,68 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+app.get('/auth/login', async (req, res) => {
+  try {
+    const msalClient = getMsalAuthClient();
+    if (!msalClient) return res.redirect('/');
+    const redirectUri = `${getBaseUrl(req)}/auth/callback`;
+    const authUrl = await msalClient.getAuthCodeUrl({
+      scopes: ['openid', 'profile', 'email', 'User.Read'],
+      redirectUri,
+      prompt: 'select_account',
+    });
+    res.redirect(authUrl);
+  } catch (err) {
+    res.status(500).send(`Login error: ${err.message}`);
+  }
+});
+
+app.get('/auth/callback', async (req, res) => {
+  try {
+    if (req.query.error) {
+      return res.status(400).send(`Microsoft Sign-In failed: ${req.query.error_description || req.query.error}`);
+    }
+    const msalClient = getMsalAuthClient();
+    if (!msalClient || !req.query.code) return res.redirect('/');
+    const redirectUri = `${getBaseUrl(req)}/auth/callback`;
+    const result = await msalClient.acquireTokenByCode({
+      code: String(req.query.code),
+      scopes: ['openid', 'profile', 'email', 'User.Read'],
+      redirectUri,
+    });
+    const claims = result.idTokenClaims || {};
+    const email = (result.account?.username || claims.preferred_username || claims.email || claims.upn || '').trim();
+    const name = (result.account?.name || claims.name || email).trim();
+    if (!email) return res.status(403).send('Unable to verify Webtual Microsoft email.');
+
+    const token = signSession({ email, name, exp: Date.now() + 12 * 60 * 60 * 1000 });
+    const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+    res.cookie(SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isHttps,
+      maxAge: 12 * 60 * 60 * 1000,
+    });
+    res.redirect('/');
+  } catch (err) {
+    console.error('Auth callback error:', err.message);
+    res.status(500).send(`Sign-In error: ${err.message}`);
+  }
+});
+
+app.get('/auth/logout', (req, res) => {
+  res.clearCookie(SESSION_COOKIE);
+  res.redirect('/');
+});
+
 app.get('/api/status', (req, res) => {
+  const session = parseSession(req);
   res.json({
     status: 'online',
     graphMode: graphService.isConfigured ? 'live' : 'demo',
-    aiReady: meetingBrain.isGemini,
+    aiReady: meetingBrain.isAzureOpenAI || meetingBrain.isGemini,
     defaultOrganizer: graphService.defaultOrganizer,
+    authUser: session ? { email: session.email, name: session.name } : null,
   });
 });
 
