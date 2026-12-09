@@ -27,12 +27,21 @@
     {
       "entityId": "webtualMeetingAssistantTab",
       "name": "Meeting Assistant",
-      "contentUrl": "https://YOUR_HTTPS_DOMAIN/",
-      "websiteUrl": "https://YOUR_HTTPS_DOMAIN/",
-      "scopes": ["personal"]
+      "contentUrl": "https://webtual-meeting-assistant.onrender.com/",
+      "websiteUrl": "https://webtual-meeting-assistant.onrender.com/",
+      "scopes": [
+        "personal"
+      ]
     }
   ],
-  "permissions": ["identity", "messageTeamMembers"],
-  "devicePermissions": ["media"],
-  "validDomains": ["YOUR_HTTPS_DOMAIN"]
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "devicePermissions": [
+    "media"
+  ],
+  "validDomains": [
+    "webtual-meeting-assistant.onrender.com"
+  ]
 }

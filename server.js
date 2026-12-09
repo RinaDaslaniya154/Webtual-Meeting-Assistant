@@ -160,6 +160,6 @@ app.listen(PORT, () => {
     Promise.all([
       graphService.findEmployees(''),
       graphService.getSubordinates(graphService.defaultOrganizer),
-    ]).catch(() => {});
+    ]).catch(() => { });
   }
 });

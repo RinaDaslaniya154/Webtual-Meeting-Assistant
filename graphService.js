@@ -682,7 +682,6 @@ class GraphService {
         email: a.emailAddress?.address || '',
       }))
       .filter((a) => a.email || a.name);
-
     const rawNotes = String(e.bodyPreview || '').replace(/\s+/g, ' ').trim();
     const cleanNotes = rawNotes && !rawNotes.startsWith('____') ? rawNotes.slice(0, 260) : '';
     const dateStr = String(e.start?.dateTime || '').slice(0, 10);
