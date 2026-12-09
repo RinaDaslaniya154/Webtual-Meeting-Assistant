@@ -1,19 +1,73 @@
+const axios = require('axios');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const graphService = require('./graphService');
 require('dotenv').config();
 
 class MeetingBrain {
   constructor() {
+    this.azureEndpoint = (process.env.AZURE_OPENAI_ENDPOINT || '').replace(/\/+$/, '').trim();
+    this.azureKey = (process.env.AZURE_OPENAI_KEY || '').trim();
+    this.azureDeployment = (process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4.1-mini').trim();
+    this.azureApiVersion = (process.env.AZURE_OPENAI_API_VERSION || '2024-10-21').trim();
+    this.isAzureOpenAI = Boolean(this.azureEndpoint && this.azureKey && this.azureDeployment);
+
     this.geminiKey = (process.env.GEMINI_API_KEY || '').trim();
     this.isGemini = Boolean(this.geminiKey && (this.geminiKey.startsWith('AQ.') || this.geminiKey.startsWith('AIza')));
-    if (this.isGemini) {
+
+    if (this.isAzureOpenAI) {
+      this.modelName = this.azureDeployment;
+      console.log(`✅ Azure OpenAI (${this.azureDeployment}) Connected for Webtual Meeting Assistant`);
+    } else if (this.isGemini) {
       this.genAI = new GoogleGenerativeAI(this.geminiKey);
       this.modelName = 'gemini-3.1-flash-lite';
       console.log('✅ Gemini AI Connected for Webtual Meeting Assistant');
     } else {
-      console.log('ℹ️ Gemini API key not set — running Built-in Smart Meeting Rule Engine');
+      console.log('ℹ️ AI key not set — running Built-in Smart Meeting Rule Engine');
     }
     this.sessions = new Map();
+  }
+
+  _normalizeSchema(schema) {
+    if (!schema || typeof schema !== 'object') return schema;
+    const copy = { ...schema };
+    if (typeof copy.type === 'string') copy.type = copy.type.toLowerCase();
+    if (copy.properties) {
+      copy.properties = Object.fromEntries(
+        Object.entries(copy.properties).map(([k, v]) => [k, this._normalizeSchema(v)])
+      );
+    }
+    if (copy.items) copy.items = this._normalizeSchema(copy.items);
+    return copy;
+  }
+
+  _getOpenAITools() {
+    const decls = this.getTools()[0]?.functionDeclarations || [];
+    return decls.map((fn) => ({
+      type: 'function',
+      function: {
+        name: fn.name,
+        description: fn.description,
+        parameters: this._normalizeSchema(fn.parameters),
+      },
+    }));
+  }
+
+  async _callAzureOpenAI(messages, options = {}) {
+    const url = `${this.azureEndpoint}/openai/deployments/${encodeURIComponent(this.azureDeployment)}/chat/completions?api-version=${encodeURIComponent(this.azureApiVersion)}`;
+    const payload = { messages, temperature: options.temperature ?? 0.2 };
+    if (options.tools) {
+      payload.tools = options.tools;
+      payload.tool_choice = 'auto';
+    }
+    if (options.response_format) payload.response_format = options.response_format;
+    const res = await axios.post(url, payload, {
+      headers: {
+        'Content-Type': 'application/json',
+        'api-key': this.azureKey,
+      },
+      timeout: options.timeout || 15000,
+    });
+    return res.data?.choices?.[0]?.message || null;
   }
 
   getTools() {
@@ -408,6 +462,51 @@ Rules:
 - Always convert relative times like "4 PM" into 24-hour HH:MM format ("16:00") when calling book_teams_meeting.
 - Keep replies concise, executive-friendly, and direct.`;
 
+    if (this.isAzureOpenAI) {
+      try {
+        onStatus(`🤖 Thinking with Azure OpenAI (${this.azureDeployment})...`);
+        const oaMessages = [
+          { role: 'system', content: systemInstruction },
+          ...history.slice(-8).map((m) => ({
+            role: m.role === 'model' ? 'assistant' : 'user',
+            content: m.parts?.[0]?.text || '',
+          })),
+          { role: 'user', content: userMessage },
+        ];
+        const msg = await this._callAzureOpenAI(oaMessages, {
+          tools: this._getOpenAITools(),
+          timeout: 12000,
+        });
+        if (msg?.tool_calls?.length) {
+          const tc = msg.tool_calls[0];
+          const args = JSON.parse(tc.function?.arguments || '{}');
+          try {
+            const toolOut = await this.executeTool(tc.function.name, args, organizerEmail);
+            history.push({ role: 'user', parts: [{ text: userMessage }] });
+            history.push({ role: 'model', parts: [{ text: toolOut.reply }] });
+            return toolOut;
+          } catch (toolErr) {
+            const status = toolErr.response?.status;
+            const errMsg = toolErr.response?.data?.error?.message || toolErr.message;
+            if (status === 403 || status === 401) {
+              return {
+                reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for \`Webtual-Meeting-Assistant\`. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
+              };
+            }
+            return { reply: `⚠️ **Graph API Error:** ${errMsg}` };
+          }
+        }
+        if (msg?.content) {
+          onChunk(msg.content);
+          history.push({ role: 'user', parts: [{ text: userMessage }] });
+          history.push({ role: 'model', parts: [{ text: msg.content }] });
+          return { reply: msg.content };
+        }
+      } catch (err) {
+        console.warn(`Azure OpenAI [${this.azureDeployment}] failed:`, err.response?.data || err.message);
+      }
+    }
+
     if (this.isGemini) {
       if (!this._modelCooldown) this._modelCooldown = new Map();
       const now = Date.now();
@@ -528,6 +627,39 @@ Rules:
     };
   }
 
+  _formatEmailBriefing(parsed, sourceEmails, mode, dateLabel) {
+    if (!parsed || !Array.isArray(parsed.sections) || !parsed.sections.length) return null;
+    const sections = parsed.sections.map((sec) => ({
+      emoji: sec.emoji || '📌',
+      heading: sec.heading || 'Priority Updates',
+      priority: sec.priority || 'Medium',
+      items: (sec.items || []).map((it) => {
+        const m = sourceEmails[it.idx] || {};
+        return {
+          title: it.title || m.subject || 'Email Update',
+          fromName: m.fromName || '',
+          fromEmail: m.fromEmail || '',
+          receivedLabel: m.receivedLabel || '',
+          subject: m.subject || '',
+          webLink: m.webLink || '',
+          summary: it.summary || m.preview || '',
+          bullets: Array.isArray(it.bullets) ? it.bullets : [],
+          action: it.action || '',
+          priority: it.priority || sec.priority || 'Medium',
+        };
+      }),
+      table: sec.table && Array.isArray(sec.table.rows) && sec.table.rows.length ? sec.table : null,
+      totals: Array.isArray(sec.totals) ? sec.totals : [],
+    }));
+    return {
+      mode,
+      dateLabel,
+      topPriorities: Array.isArray(parsed.topPriorities) ? parsed.topPriorities.slice(0, 3) : [],
+      sections,
+      items: [],
+    };
+  }
+
   async summarizeImportantEmails(userEmail) {
     const { mode, emails } = await graphService.getRecentEmails(userEmail, 20);
     const dateLabel = new Date().toLocaleDateString('en-IN', {
@@ -549,19 +681,15 @@ Rules:
 
     const todayEmails = emails.filter((e) => e.isToday);
     const sourceEmails = (todayEmails.length >= 2 ? todayEmails : emails).slice(0, 15);
-
-    if (this.isGemini) {
-      for (const modelName of [this.modelName, 'gemini-3.1-flash-lite-preview']) {
-        try {
-          const compact = sourceEmails.map((e, i) => ({
-            idx: i,
-            from: `${e.fromName} <${e.fromEmail}>`,
-            subject: e.subject,
-            time: e.receivedLabel,
-            importance: e.importance,
-            body: e.bodyText || e.preview,
-          }));
-          const prompt = `You are an executive AI assistant creating a Microsoft Copilot-style "Your Daily Email Summary" from the user's Outlook emails.
+    const compact = sourceEmails.map((e, i) => ({
+      idx: i,
+      from: `${e.fromName} <${e.fromEmail}>`,
+      subject: e.subject,
+      time: e.receivedLabel,
+      importance: e.importance,
+      body: e.bodyText || e.preview,
+    }));
+    const emailPrompt = `You are an executive AI assistant creating a Microsoft Copilot-style "Your Daily Email Summary" from the user's Outlook emails.
 Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
   "topPriorities": [
@@ -596,44 +724,34 @@ Rules:
 Emails:
 ${JSON.stringify(compact)}`;
 
+    if (this.isAzureOpenAI) {
+      try {
+        const msg = await this._callAzureOpenAI(
+          [
+            { role: 'system', content: 'You are an executive email briefing AI. Return ONLY valid JSON.' },
+            { role: 'user', content: emailPrompt },
+          ],
+          { response_format: { type: 'json_object' }, timeout: 15000 }
+        );
+        const raw = (msg?.content || '').replace(/```json|```/gi, '').trim();
+        const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel);
+        if (formatted) return formatted;
+      } catch (err) {
+        console.warn(`Azure OpenAI Email briefing failed:`, err.response?.data || err.message);
+      }
+    }
+
+    if (this.isGemini) {
+      for (const modelName of [this.modelName, 'gemini-3.1-flash-lite-preview']) {
+        try {
           const model = this.genAI.getGenerativeModel({ model: modelName });
           const result = await Promise.race([
-            model.generateContent(prompt),
+            model.generateContent(emailPrompt),
             new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 10000)),
           ]);
           const raw = (result.response.text() || '').replace(/```json|```/gi, '').trim();
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.sections) && parsed.sections.length) {
-            const sections = parsed.sections.map((sec) => ({
-              emoji: sec.emoji || '📌',
-              heading: sec.heading || 'Priority Updates',
-              priority: sec.priority || 'Medium',
-              items: (sec.items || []).map((it) => {
-                const m = sourceEmails[it.idx] || {};
-                return {
-                  title: it.title || m.subject || 'Email Update',
-                  fromName: m.fromName || '',
-                  fromEmail: m.fromEmail || '',
-                  receivedLabel: m.receivedLabel || '',
-                  subject: m.subject || '',
-                  webLink: m.webLink || '',
-                  summary: it.summary || m.preview || '',
-                  bullets: Array.isArray(it.bullets) ? it.bullets : [],
-                  action: it.action || '',
-                  priority: it.priority || sec.priority || 'Medium',
-                };
-              }),
-              table: sec.table && Array.isArray(sec.table.rows) && sec.table.rows.length ? sec.table : null,
-              totals: Array.isArray(sec.totals) ? sec.totals : [],
-            }));
-            return {
-              mode,
-              dateLabel,
-              topPriorities: Array.isArray(parsed.topPriorities) ? parsed.topPriorities.slice(0, 3) : [],
-              sections,
-              items: [],
-            };
-          }
+          const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel);
+          if (formatted) return formatted;
         } catch (err) {
           console.warn(`Email briefing [${modelName}] failed:`, err.message);
         }

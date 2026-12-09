@@ -27,8 +27,8 @@
     {
       "entityId": "webtualMeetingAssistantTab",
       "name": "Meeting Assistant",
-      "contentUrl": "https://webtual-meeting-assistant.onrender.com/",
-      "websiteUrl": "https://webtual-meeting-assistant.onrender.com/",
+      "contentUrl": "https://webtual-meeting-assistant-bjgagmhbcwdbhkhj.centralindia-01.azurewebsites.net/",
+      "websiteUrl": "https://webtual-meeting-assistant-bjgagmhbcwdbhkhj.centralindia-01.azurewebsites.net/",
       "scopes": [
         "personal"
       ]
@@ -42,6 +42,6 @@
     "media"
   ],
   "validDomains": [
-    "webtual-meeting-assistant.onrender.com"
+    "webtual-meeting-assistant-bjgagmhbcwdbhkhj.centralindia-01.azurewebsites.net"
   ]
 }
