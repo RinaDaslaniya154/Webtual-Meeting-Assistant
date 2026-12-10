@@ -633,27 +633,23 @@ Rules:
       emoji: sec.emoji || '📌',
       heading: sec.heading || 'Priority Updates',
       priority: sec.priority || 'Medium',
-      items: (sec.items || []).map((it) => {
-        const m = sourceEmails[it.idx] || {};
+      summary: sec.summary || '',
+      highlights: (sec.highlights || []).map((h) => {
+        const m = Number.isInteger(h.idx) ? (sourceEmails[h.idx] || {}) : {};
         return {
-          title: it.title || m.subject || 'Email Update',
-          fromName: m.fromName || '',
-          fromEmail: m.fromEmail || '',
-          receivedLabel: m.receivedLabel || '',
-          subject: m.subject || '',
+          text: h.text || '',
+          sender: h.sender || m.fromName || '',
           webLink: m.webLink || '',
-          summary: it.summary || m.preview || '',
-          bullets: Array.isArray(it.bullets) ? it.bullets : [],
-          action: it.action || '',
-          priority: it.priority || sec.priority || 'Medium',
         };
-      }),
+      }).filter((h) => h.text),
+      action: sec.action || '',
       table: sec.table && Array.isArray(sec.table.rows) && sec.table.rows.length ? sec.table : null,
       totals: Array.isArray(sec.totals) ? sec.totals : [],
     }));
     return {
       mode,
       dateLabel,
+      overview: parsed.overview || '',
       topPriorities: Array.isArray(parsed.topPriorities) ? parsed.topPriorities.slice(0, 3) : [],
       sections,
       items: [],
@@ -689,36 +685,36 @@ Rules:
       importance: e.importance,
       body: e.bodyText || e.preview,
     }));
-    const emailPrompt = `You are an executive AI assistant creating a Microsoft Copilot-style "Your Daily Email Summary" from the user's Outlook emails.
-Return ONLY valid JSON (no markdown fences) with this exact structure:
+    const emailPrompt = `You are Microsoft Copilot creating ONE unified, overall "Daily Email Summary" across all of the user's Outlook emails — NOT separate cards per email.
+Synthesize and group related emails together by theme. Return ONLY valid JSON (no markdown fences) with this exact structure:
 {
+  "overview": "2-3 crisp executive sentences summarizing the overall state of the inbox today.",
   "topPriorities": [
     {"emoji":"🔴","text":"Short 1-line priority action"}
   ],
   "sections": [
     {
       "emoji": "🔴",
-      "heading": "1. High Priority: Action Required",
+      "heading": "1. Action Required & Key Deadlines",
       "priority": "High",
-      "items": [
+      "summary": "1 brief sentence summarizing this theme across emails.",
+      "highlights": [
         {
           "idx": 0,
-          "title": "Short Clear Title",
-          "summary": "1 crisp intro sentence",
-          "bullets": ["Specific bullet point extracted from email body"],
-          "action": "Recommended next step",
-          "priority": "High"
+          "sender": "Sender Name",
+          "text": "Synthesized key takeaway with exact dates, amounts, or IDs from the email"
         }
       ],
+      "action": "1 concise overall next step for this section",
       "table": null,
       "totals": []
     }
   ]
 }
 Rules:
-- Create 2 to 4 logical sections depending on the emails (e.g. "1. High Priority: Action Required", "2. Financial Summary", "3. Business / Project Updates").
-- If there are invoice/payment/financial emails, group them into a "Financial Summary" section with "table": {"headers":["Client","Invoice","Amount","Due date"],"rows":[["...","...","...","..."]]} and "totals": ["USD: $...", "INR: ₹..."].
-- Extract real bullet points from the email body text — never invent details not in the emails.
+- NEVER repeat one card per email; combine all emails into 2 to 4 cohesive theme sections (e.g. "1. Action Required & Deadlines", "2. Financial / Billing / Credits Summary", "3. Project, Team & Client Updates", "4. FYI / Notifications").
+- If there are financial/invoice/credit emails, include a clean "table": {"headers":["Source / Client","Item / Invoice","Amount","Deadline / Status"],"rows":[["...","...","...","..."]]} and "totals": ["..."].
+- Every highlight must reference a real email idx from the list and contain only facts present in the emails.
 - topPriorities must have up to 3 items.
 
 Emails:

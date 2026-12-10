@@ -1779,6 +1779,7 @@
           let html = `
             <div class="brief-box">
               <div class="brief-date">${escHtml(data.dateLabel || '')}</div>
+              ${data.overview ? `<div style="font-size:13.5px;color:#1e293b;line-height:1.55;margin-bottom:10px;">${escHtml(data.overview)}</div>` : ''}
               <div style="font-size:13px;font-weight:600;color:#334155;">Today's main priorities:</div>
               <ul class="brief-prio-list">
                 ${topPrios.map((p, i) => `<li>${i + 1}. ${escHtml(p.emoji || '•')} ${escHtml(p.text)}</li>`).join('')}
@@ -1786,24 +1787,16 @@
             </div>`;
 
           html += sections.map((sec) => {
-            const itemsHtml = (sec.items || []).map((it) => `
-              <div class="sec-item">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-                  <div>
-                    <div class="email-title" style="margin-bottom:4px;">${escHtml(it.title)}</div>
-                    <div class="email-sender">
-                      ${empAvatarHtml(it.fromEmail, it.fromName)}
-                      <span>From: <strong>${escHtml(it.fromName)}</strong>${it.receivedLabel ? ' • ' + escHtml(it.receivedLabel) : ''}</span>
-                    </div>
-                  </div>
-                  ${it.webLink ? `<a class="btn-outline" href="${escHtml(it.webLink)}" target="_blank" style="flex-shrink:0;">Open in Outlook ↗</a>` : ''}
-                </div>
-                ${it.subject ? `<a class="email-subj" href="${escHtml(it.webLink)}" target="_blank">${escHtml(it.subject)}</a>` : ''}
-                ${it.summary ? `<div class="email-kp">${escHtml(it.summary)}</div>` : ''}
-                ${(it.bullets && it.bullets.length) ? `<ul class="sec-bullets">${it.bullets.map((b) => `<li>${escHtml(b)}</li>`).join('')}</ul>` : ''}
-                ${it.action ? `<div class="sec-action"><strong>Action:</strong> ${escHtml(it.action)}</div>` : ''}
-              </div>
-            `).join('');
+            const highlightsHtml = (sec.highlights && sec.highlights.length) ? `
+              <ul class="sec-bullets" style="margin-top:8px;">
+                ${sec.highlights.map((h) => `
+                  <li style="margin-bottom:6px;line-height:1.5;">
+                    <span>${escHtml(h.text)}</span>
+                    ${h.sender ? (h.webLink
+                      ? ` <a href="${escHtml(h.webLink)}" target="_blank" style="font-size:11.5px;color:#4f46e5;background:#eef2ff;padding:1px 7px;border-radius:999px;text-decoration:none;font-weight:600;margin-left:4px;">${escHtml(h.sender)} ↗</a>`
+                      : ` <span style="font-size:11.5px;color:#475569;background:#f1f5f9;padding:1px 7px;border-radius:999px;font-weight:600;margin-left:4px;">${escHtml(h.sender)}</span>`) : ''}
+                  </li>`).join('')}
+              </ul>` : '';
 
             const tableHtml = sec.table ? `
               <table class="fin-table">
@@ -1815,12 +1808,18 @@
               ? `<div class="fin-totals">Totals: ${sec.totals.map((t) => escHtml(t)).join(' &nbsp;•&nbsp; ')}</div>`
               : '';
 
+            const actionHtml = sec.action
+              ? `<div class="sec-action" style="margin-top:10px;"><strong>Next Step:</strong> ${escHtml(sec.action)}</div>`
+              : '';
+
             return `
               <div class="sec-card">
                 <div class="sec-heading"><span>${escHtml(sec.emoji || '📌')}</span><span>${escHtml(sec.heading)}</span></div>
-                ${itemsHtml}
+                ${sec.summary ? `<div class="email-kp" style="margin-bottom:6px;">${escHtml(sec.summary)}</div>` : ''}
+                ${highlightsHtml}
                 ${tableHtml}
                 ${totalsHtml}
+                ${actionHtml}
               </div>`;
           }).join('');
 
