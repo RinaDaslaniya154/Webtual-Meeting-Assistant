@@ -464,7 +464,7 @@ Rules:
 
     if (this.isAzureOpenAI) {
       try {
-        onStatus(`🤖 Thinking with Azure OpenAI (${this.azureDeployment})...`);
+        onStatus('🤖 Thinking with Azure OpenAI...');
         const oaMessages = [
           { role: 'system', content: systemInstruction },
           ...history.slice(-8).map((m) => ({
