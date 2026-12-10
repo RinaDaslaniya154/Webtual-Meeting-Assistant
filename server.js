@@ -247,7 +247,8 @@ app.post('/api/chat-stream', async (req, res) => {
 app.get('/api/email-summary', async (req, res) => {
   try {
     const userEmail = req.query.userEmail || graphService.defaultOrganizer;
-    const data = await meetingBrain.summarizeImportantEmails(userEmail);
+    const userName = req.query.userName || '';
+    const data = await meetingBrain.summarizeImportantEmails(userEmail, userName);
     res.json({ success: true, ...data });
   } catch (err) {
     const status = err.response?.status || 500;

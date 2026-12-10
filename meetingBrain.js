@@ -627,36 +627,66 @@ Rules:
     };
   }
 
-  _formatEmailBriefing(parsed, sourceEmails, mode, dateLabel) {
-    if (!parsed || !Array.isArray(parsed.sections) || !parsed.sections.length) return null;
-    const sections = parsed.sections.map((sec) => ({
-      emoji: sec.emoji || '📌',
-      heading: sec.heading || 'Priority Updates',
-      priority: sec.priority || 'Medium',
-      summary: sec.summary || '',
-      highlights: (sec.highlights || []).map((h) => {
-        const m = Number.isInteger(h.idx) ? (sourceEmails[h.idx] || {}) : {};
-        return {
-          text: h.text || '',
-          sender: h.sender || m.fromName || '',
-          webLink: m.webLink || '',
-        };
-      }).filter((h) => h.text),
-      action: sec.action || '',
-      table: sec.table && Array.isArray(sec.table.rows) && sec.table.rows.length ? sec.table : null,
-      totals: Array.isArray(sec.totals) ? sec.totals : [],
-    }));
+  _getFirstName(userName, userEmail) {
+    const cleanName = String(userName || '').trim();
+    if (cleanName) return cleanName.split(/\s+/)[0];
+    const local = String(userEmail || '').split('@')[0] || 'There';
+    const first = local.split(/[._-]/)[0] || local;
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+
+  _formatEmailBriefing(parsed, sourceEmails, mode, dateLabel, firstName) {
+    if (!parsed || typeof parsed !== 'object') return null;
+    const hasContent =
+      (Array.isArray(parsed.highPriorityRows) && parsed.highPriorityRows.length) ||
+      (Array.isArray(parsed.financialRows) && parsed.financialRows.length) ||
+      (Array.isArray(parsed.bulletSections) && parsed.bulletSections.length) ||
+      (Array.isArray(parsed.actionPlan) && parsed.actionPlan.length);
+    if (!hasContent) return null;
+
+    const linkOf = (idx) => (Number.isInteger(idx) && sourceEmails[idx]?.webLink) ? sourceEmails[idx].webLink : '';
+
     return {
       mode,
       dateLabel,
-      overview: parsed.overview || '',
-      topPriorities: Array.isArray(parsed.topPriorities) ? parsed.topPriorities.slice(0, 3) : [],
-      sections,
+      greeting: `${firstName}, here is your email summary based on the messages reviewed today.`,
+      highPriorityRows: (parsed.highPriorityRows || []).map((r) => ({
+        topic: r.topic || '',
+        summary: r.summary || '',
+        action: r.action || '',
+        webLink: linkOf(r.idx),
+      })).filter((r) => r.topic || r.summary),
+      financialRows: (parsed.financialRows || []).map((r) => ({
+        client: r.client || '',
+        status: r.status || '',
+        action: r.action || '',
+        webLink: linkOf(r.idx),
+      })).filter((r) => r.client || r.status),
+      bulletSections: (parsed.bulletSections || []).map((sec) => ({
+        emoji: sec.emoji || '📌',
+        heading: sec.heading || 'Updates',
+        bullets: (sec.bullets || []).map((b) => ({
+          label: b.label || '',
+          text: b.text || '',
+          webLink: linkOf(b.idx),
+        })).filter((b) => b.text),
+      })).filter((s) => s.bullets.length),
+      actionPlan: (parsed.actionPlan || []).map((a) => ({
+        priority: a.priority || 'Medium',
+        action: a.action || '',
+        timeline: a.timeline || 'This week',
+      })).filter((a) => a.action),
+      takeawayPriorities: (parsed.takeawayPriorities || []).slice(0, 3).map((t) => ({
+        label: t.label || '',
+        text: t.text || '',
+      })).filter((t) => t.text),
+      sections: [],
       items: [],
     };
   }
 
-  async summarizeImportantEmails(userEmail) {
+  async summarizeImportantEmails(userEmail, userName = '') {
+    const firstName = this._getFirstName(userName, userEmail);
     const { mode, emails } = await graphService.getRecentEmails(userEmail, 20);
     const dateLabel = new Date().toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
@@ -685,37 +715,70 @@ Rules:
       importance: e.importance,
       body: e.bodyText || e.preview,
     }));
-    const emailPrompt = `You are Microsoft Copilot creating ONE unified, overall "Daily Email Summary" across all of the user's Outlook emails — NOT separate cards per email.
-Synthesize and group related emails together by theme. Return ONLY valid JSON (no markdown fences) with this exact structure:
+    const emailPrompt = `You are Microsoft Copilot creating an executive "Your Daily Email Summary" from the user's Outlook emails.
+Return ONLY valid JSON (no markdown fences) matching this exact Microsoft Copilot Daily Briefing structure:
 {
-  "overview": "2-3 crisp executive sentences summarizing the overall state of the inbox today.",
-  "topPriorities": [
-    {"emoji":"🔴","text":"Short 1-line priority action"}
-  ],
-  "sections": [
+  "highPriorityRows": [
     {
-      "emoji": "🔴",
-      "heading": "1. Action Required & Key Deadlines",
-      "priority": "High",
-      "summary": "1 brief sentence summarizing this theme across emails.",
-      "highlights": [
+      "idx": 0,
+      "topic": "Short 2-4 word topic",
+      "summary": "Crisp 1-sentence summary of what arrived",
+      "action": "Specific recommended action"
+    }
+  ],
+  "financialRows": [
+    {
+      "idx": 1,
+      "client": "Client / Company / Source name",
+      "status": "e.g. Invoice issued / Credit available / Payslip issued",
+      "action": "e.g. Activate credit before deadline / Review payslip"
+    }
+  ],
+  "bulletSections": [
+    {
+      "emoji": "🤝",
+      "heading": "Business & Client Updates",
+      "bullets": [
         {
-          "idx": 0,
-          "sender": "Sender Name",
-          "text": "Synthesized key takeaway with exact dates, amounts, or IDs from the email"
+          "idx": 2,
+          "label": "Short Bold Lead",
+          "text": "1 crisp sentence summarizing the email"
         }
-      ],
-      "action": "1 concise overall next step for this section",
-      "table": null,
-      "totals": []
+      ]
+    },
+    {
+      "emoji": "👥",
+      "heading": "HR and Internal Updates",
+      "bullets": [
+        {
+          "idx": 3,
+          "label": "Short Bold Category",
+          "text": "1 crisp sentence summarizing internal/leave/HR updates"
+        }
+      ]
+    }
+  ],
+  "actionPlan": [
+    {
+      "priority": "High",
+      "action": "Short clear action item",
+      "timeline": "Today"
+    }
+  ],
+  "takeawayPriorities": [
+    {
+      "label": "Short Category",
+      "text": "1 crisp priority takeaway sentence"
     }
   ]
 }
 Rules:
-- NEVER repeat one card per email; combine all emails into 2 to 4 cohesive theme sections (e.g. "1. Action Required & Deadlines", "2. Financial / Billing / Credits Summary", "3. Project, Team & Client Updates", "4. FYI / Notifications").
-- If there are financial/invoice/credit emails, include a clean "table": {"headers":["Source / Client","Item / Invoice","Amount","Deadline / Status"],"rows":[["...","...","...","..."]]} and "totals": ["..."].
-- Every highlight must reference a real email idx from the list and contain only facts present in the emails.
-- topPriorities must have up to 3 items.
+- Populate "highPriorityRows" with 2 to 5 urgent/important items.
+- Populate "financialRows" ONLY if there are invoice, payment, credit, payroll, or financial emails (otherwise []).
+- Group remaining relevant emails into 1 to 3 "bulletSections" (e.g. Business Opportunities, HR and Internal Updates, Product & Security Updates). Omit empty sections.
+- "actionPlan" must have 3 to 6 rows sorted High -> Medium -> Normal, with priority strictly one of "High", "Medium", "Normal" and timeline like "Today", "Tomorrow", or "This week".
+- "takeawayPriorities" must have up to 3 items.
+- Use ONLY real facts from the emails below; never invent details.
 
 Emails:
 ${JSON.stringify(compact)}`;
@@ -724,13 +787,13 @@ ${JSON.stringify(compact)}`;
       try {
         const msg = await this._callAzureOpenAI(
           [
-            { role: 'system', content: 'You are an executive email briefing AI. Return ONLY valid JSON.' },
+            { role: 'system', content: 'You are Microsoft Copilot executive email briefing AI. Return ONLY valid JSON.' },
             { role: 'user', content: emailPrompt },
           ],
           { response_format: { type: 'json_object' }, timeout: 15000 }
         );
         const raw = (msg?.content || '').replace(/```json|```/gi, '').trim();
-        const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel);
+        const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel, firstName);
         if (formatted) return formatted;
       } catch (err) {
         console.warn(`Azure OpenAI Email briefing failed:`, err.response?.data || err.message);
@@ -746,7 +809,7 @@ ${JSON.stringify(compact)}`;
             new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 10000)),
           ]);
           const raw = (result.response.text() || '').replace(/```json|```/gi, '').trim();
-          const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel);
+          const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel, firstName);
           if (formatted) return formatted;
         } catch (err) {
           console.warn(`Email briefing [${modelName}] failed:`, err.message);
