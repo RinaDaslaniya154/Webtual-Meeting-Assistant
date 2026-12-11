@@ -300,6 +300,26 @@ app.post('/api/email-reply-send', async (req, res) => {
   }
 });
 
+app.get('/api/next-meeting', async (req, res) => {
+  try {
+    const userEmail = req.query.userEmail || graphService.defaultOrganizer;
+    const sched = await graphService.getUserMeetings(userEmail, 'today');
+    const nowMs = Date.now();
+    const upcoming = (sched.events || [])
+      .map((e) => ({
+        ...e,
+        startMs: graphService.parseIstDate(e.start).getTime(),
+        endMs: graphService.parseIstDate(e.end).getTime(),
+      }))
+      .filter((e) => Number.isFinite(e.endMs) && e.endMs > nowMs)
+      .sort((a, b) => a.startMs - b.startMs);
+
+    res.json({ success: true, meeting: upcoming[0] || null, serverNowMs: nowMs });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Webtual Meeting Assistant running at http://localhost:${PORT}`);
   if (graphService.isConfigured) {
