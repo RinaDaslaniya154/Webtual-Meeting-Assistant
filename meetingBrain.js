@@ -103,14 +103,14 @@ class MeetingBrain {
           },
           {
             name: 'find_common_free_slots',
-            description: 'Find common free time slots across one or more employees and the CEO.',
+            description: 'Find common free time slots for one or more employees, or for the logged-in user themselves when they ask for their own free slots ("for me", "for mine", "my free slots", "when am I free").',
             parameters: {
               type: 'OBJECT',
               properties: {
                 employees: {
                   type: 'ARRAY',
                   items: { type: 'STRING' },
-                  description: 'List of employee names or emails (e.g. ["Rina", "Bhargav"])',
+                  description: 'List of employee names or emails (e.g. ["Rina", "Bhargav"]). If checking only the logged-in user, pass ["me"] or their email.',
                 },
                 date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
                 durationMinutes: { type: 'NUMBER', description: 'Meeting duration in minutes (default 30)' },
@@ -259,7 +259,12 @@ class MeetingBrain {
     }
 
     if (fnName === 'find_common_free_slots') {
-      const resolved = await graphService.resolveEmployeeEmails(args.employees || []);
+      const rawEmps = (args.employees || []).map((s) => String(s || '').trim()).filter(Boolean);
+      const wantsSelfOnly = !rawEmps.length || rawEmps.every((s) => /^(me|mine|myself|self)$/i.test(s));
+      const normalizedEmps = wantsSelfOnly
+        ? [organizerEmail]
+        : rawEmps.map((s) => (/^(me|mine|myself|self)$/i.test(s) ? organizerEmail : s));
+      const resolved = await graphService.resolveEmployeeEmails(normalizedEmps);
       if (!resolved.length) {
         return { reply: `🔍 Please specify valid employee names (e.g., Rina, Bhargav, Amit).` };
       }
@@ -489,8 +494,11 @@ class MeetingBrain {
       // If there's an unrecognized word/typo before "for" (and no valid date matched), let Gemini AI understand it!
       if (middle && !dateMatch) return null;
       const rawNames = m ? m[2] : '';
-      const includeMe = /\b(me|myself)\b/i.test(rawNames) || /\bwith\s+me\b/i.test(lower);
-      const employees = rawNames.split(/,|\band\b|&/i).map((s) => s.trim()).filter((s) => s && !/^(me|myself)$/i.test(s));
+      const includeMe = /\b(me|mine|myself)\b/i.test(rawNames) || /\bwith\s+me\b/i.test(lower);
+      const employees = rawNames.split(/,|\band\b|&/i).map((s) => s.trim()).filter((s) => s && !/^(me|mine|myself)$/i.test(s));
+      if (!employees.length && includeMe) {
+        return await this.executeTool('find_common_free_slots', { employees: [organizerEmail], date: normDate || 'today', includeMe: false }, organizerEmail);
+      }
       if (employees.length) {
         if (!forceFallback) {
           const resolved = await graphService.resolveEmployeeEmails(employees);
@@ -544,7 +552,8 @@ Today's Date (IST): ${todayStr}. Tomorrow's Date (IST): ${tomorrowStr}.
 Active CEO Email: ${organizerEmail}.
 
 Rules:
-- Use your tools to check the CEO's schedule, check employee calendars, find common free slots, book Microsoft Teams meetings, or cancel meetings.
+- Use your tools to check the user's schedule, check employee calendars, find common free slots, book Microsoft Teams meetings, update attendees, or cancel meetings.
+- When the user asks for their own free slots or availability (e.g. "for me", "for mine", "my free slots", "when am I free"), call find_common_free_slots with employees: ["${organizerEmail}"] (do NOT call get_my_team unless they explicitly ask about their team or reporting employees).
 - Always convert relative times like "4 PM" into 24-hour HH:MM format ("16:00") when calling book_teams_meeting.
 - Keep replies concise, executive-friendly, and direct.`;
 
