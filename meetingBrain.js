@@ -645,6 +645,17 @@ Rules:
     if (!hasContent) return null;
 
     const linkOf = (idx) => (Number.isInteger(idx) && sourceEmails[idx]?.webLink) ? sourceEmails[idx].webLink : '';
+    const metaOf = (idx) => {
+      const m = Number.isInteger(idx) ? sourceEmails[idx] : null;
+      if (!m) return {};
+      return {
+        emailId: m.id || '',
+        fromName: m.fromName || '',
+        fromEmail: m.fromEmail || '',
+        subject: m.subject || '',
+        snippet: m.bodyText || m.preview || '',
+      };
+    };
 
     return {
       mode,
@@ -655,12 +666,14 @@ Rules:
         summary: r.summary || '',
         action: r.action || '',
         webLink: linkOf(r.idx),
+        ...metaOf(r.idx),
       })).filter((r) => r.topic || r.summary),
       financialRows: (parsed.financialRows || []).map((r) => ({
         client: r.client || '',
         status: r.status || '',
         action: r.action || '',
         webLink: linkOf(r.idx),
+        ...metaOf(r.idx),
       })).filter((r) => r.client || r.status),
       bulletSections: (parsed.bulletSections || []).map((sec) => ({
         emoji: sec.emoji || '📌',
@@ -832,6 +845,50 @@ ${JSON.stringify(compact)}`;
       sections: [],
       items: classified,
     };
+  }
+
+  async generateEmailReply({ fromName = '', fromEmail = '', subject = '', snippet = '', summary = '', action = '', userName = '', tone = 'professional' }) {
+    const senderFirst = (fromName || fromEmail.split('@')[0] || 'there').split(/\s+/)[0];
+    const myName = (userName || '').trim() || 'Rina Patel';
+    const replySubject = /^re:/i.test(subject) ? subject : `Re: ${subject || 'Follow-up'}`;
+
+    const prompt = `Draft a concise, polite, ready-to-send email reply body (no Subject line, just the email body).
+Sender of original email: ${fromName} <${fromEmail}>
+Original Subject: ${subject}
+Original Email Content / Preview: ${String(snippet || summary || '').slice(0, 900)}
+Recommended Action Context: ${action || 'Respond appropriately'}
+My Name (signature): ${myName}
+Tone: ${tone}
+
+Rules:
+- Greet "${senderFirst}" naturally (e.g., "Hi ${senderFirst},").
+- Directly address the request/question in 3 to 5 crisp sentences.
+- End with "Best regards,\\n${myName}".
+- Return ONLY the plain email body text.`;
+
+    if (this.isAzureOpenAI) {
+      try {
+        const msg = await this._callAzureOpenAI([{ role: 'user', content: prompt }], { temperature: 0.4 });
+        const draftBody = (msg?.content || '').trim();
+        if (draftBody) return { subject: replySubject, draftBody };
+      } catch (err) {
+        console.warn('Azure OpenAI draft reply failed:', err.response?.data || err.message);
+      }
+    }
+
+    if (this.genAI) {
+      try {
+        const model = this.genAI.getGenerativeModel({ model: this.geminiModelName || 'gemini-2.5-flash' });
+        const result = await model.generateContent(prompt);
+        const draftBody = (result.response.text() || '').trim();
+        if (draftBody) return { subject: replySubject, draftBody };
+      } catch (err) {
+        console.warn('Gemini draft reply failed:', err.message);
+      }
+    }
+
+    const fallbackBody = `Hi ${senderFirst},\n\nThank you for your email regarding "${subject || 'this update'}". I have reviewed the details and am working on the next steps. I will keep you updated shortly.\n\nBest regards,\n${myName}`;
+    return { subject: replySubject, draftBody: fallbackBody };
   }
 }
 

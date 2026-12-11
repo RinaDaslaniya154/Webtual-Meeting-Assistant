@@ -260,6 +260,46 @@ app.get('/api/email-summary', async (req, res) => {
   }
 });
 
+app.post('/api/email-reply-draft', async (req, res) => {
+  try {
+    const { fromName, fromEmail, subject, snippet, summary, action, userName, tone } = req.body || {};
+    const draft = await meetingBrain.generateEmailReply({
+      fromName,
+      fromEmail,
+      subject,
+      snippet,
+      summary,
+      action,
+      userName,
+      tone,
+    });
+    res.json({ success: true, ...draft });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/email-reply-send', async (req, res) => {
+  try {
+    const { userEmail, messageId, toEmail, subject, body } = req.body || {};
+    const result = await graphService.sendEmailReply({
+      userEmail: userEmail || graphService.defaultOrganizer,
+      messageId,
+      toEmail,
+      subject,
+      body,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    const status = err.response?.status || 500;
+    const msg =
+      status === 403 || status === 401
+        ? 'Mail.Send Admin Consent is pending in Azure Entra ID for Webtual-Meeting-Assistant. Please ask your CEO/Admin to grant Mail.Send permission.'
+        : err.response?.data?.error?.message || err.message;
+    res.status(status).json({ success: false, error: msg });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Webtual Meeting Assistant running at http://localhost:${PORT}`);
   if (graphService.isConfigured) {

@@ -800,6 +800,46 @@ class GraphService {
 
     return { mode: 'live', emails };
   }
+
+  async sendEmailReply({ userEmail, messageId, toEmail, subject, body }) {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+    const cleanBody = String(body || '').trim();
+    if (!cleanBody) throw new Error('Reply body cannot be empty.');
+
+    if (!this.isConfigured || String(messageId || '').startsWith('demo-')) {
+      return { mode: 'demo', sent: true, to: toEmail || targetEmail, subject: subject || 'Re: Email' };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    };
+
+    if (messageId) {
+      await axios.post(
+        `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/messages/${encodeURIComponent(messageId)}/reply`,
+        { comment: cleanBody },
+        { headers }
+      );
+      return { mode: 'live', sent: true, to: toEmail || 'Original sender', subject: subject || 'Re: Email' };
+    }
+
+    if (!toEmail) throw new Error('Recipient email address is required.');
+    await axios.post(
+      `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/sendMail`,
+      {
+        message: {
+          subject: subject || 'Re: Follow-up',
+          body: { contentType: 'Text', content: cleanBody },
+          toRecipients: [{ emailAddress: { address: toEmail } }],
+        },
+        saveToSentItems: true,
+      },
+      { headers }
+    );
+    return { mode: 'live', sent: true, to: toEmail, subject: subject || 'Re: Follow-up' };
+  }
 }
 
 module.exports = new GraphService();
