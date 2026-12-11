@@ -128,8 +128,18 @@ class GraphService {
     return this.getDateString(0);
   }
 
+  parseIstDate(isoStr) {
+    if (isoStr instanceof Date) return isoStr;
+    const raw = String(isoStr || '').trim();
+    if (!raw) return new Date(NaN);
+    // Graph API with Prefer: outlook.timezone="India Standard Time" returns naive IST strings without Z or +05:30;
+    // append +05:30 so UTC servers (like Azure App Service) don't treat them as UTC and add +05:30 a second time.
+    const hasTz = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(raw);
+    return new Date(hasTz ? raw : `${raw}+05:30`);
+  }
+
   formatTimeIst(isoStr) {
-    const d = new Date(isoStr);
+    const d = this.parseIstDate(isoStr);
     return d.toLocaleTimeString('en-IN', {
       timeZone: 'Asia/Kolkata',
       hour: '2-digit',
@@ -475,8 +485,8 @@ class GraphService {
         for (const item of sch.scheduleItems || []) {
           if (item.status && item.status !== 'free') {
             busyIntervals.push({
-              start: new Date(item.start.dateTime).getTime(),
-              end: new Date(item.end.dateTime).getTime(),
+              start: this.parseIstDate(item.start.dateTime).getTime(),
+              end: this.parseIstDate(item.end.dateTime).getTime(),
               subject: item.subject || 'Busy',
             });
           }
