@@ -643,6 +643,42 @@ class GraphService {
     return { success: true };
   }
 
+  async updateMeetingAttendees(organizerEmail, eventId, addEmails = [], removeEmails = []) {
+    const org = (organizerEmail || this.defaultOrganizer).trim();
+    const addSet = addEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean);
+    const remSet = new Set(removeEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean));
+
+    if (!this.isConfigured) {
+      const evt = this.demoEvents.find((e) => e.id === eventId);
+      if (!evt) return { success: false, error: 'Meeting not found' };
+      const merged = new Set((evt.attendees || []).map((e) => e.toLowerCase()).filter((e) => !remSet.has(e)));
+      addSet.forEach((e) => merged.add(e));
+      evt.attendees = Array.from(merged);
+      return { success: true, attendees: evt.attendees.map((em) => ({ name: em.split('@')[0], email: em })), mode: 'demo' };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const eventUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(org)}/events/${encodeURIComponent(eventId)}`;
+    const existingRes = await axios.get(`${eventUrl}?$select=attendees,subject`, { headers });
+    const current = (existingRes.data.attendees || []).filter(
+      (a) => !remSet.has(String(a.emailAddress?.address || '').toLowerCase())
+    );
+    const seen = new Set(current.map((a) => String(a.emailAddress?.address || '').toLowerCase()));
+    for (const email of addSet) {
+      if (!seen.has(email)) {
+        seen.add(email);
+        current.push({ emailAddress: { address: email }, type: 'required' });
+      }
+    }
+    const patchRes = await axios.patch(eventUrl, { attendees: current }, { headers });
+    const updatedList = (patchRes.data.attendees || current).map((a) => ({
+      name: a.emailAddress?.name || a.emailAddress?.address || '',
+      email: a.emailAddress?.address || '',
+    }));
+    return { success: true, attendees: updatedList, mode: 'live' };
+  }
+
   async getLastCompletedMeeting(userEmail) {
     const targetEmail = (userEmail || this.defaultOrganizer).trim();
     const nowMs = Date.now();

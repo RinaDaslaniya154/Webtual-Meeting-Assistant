@@ -165,6 +165,28 @@ class MeetingBrain {
             },
           },
           {
+            name: 'update_meeting_attendees',
+            description: 'Add or remove attendees/participants on an existing meeting without cancelling or rescheduling it.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                subjectOrTime: { type: 'STRING', description: 'Existing meeting subject (e.g. "standup") OR time like "4 PM"' },
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
+                addNamesOrEmails: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: 'Employee names or emails to add to the meeting',
+                },
+                removeNamesOrEmails: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: 'Employee names or emails to remove from the meeting',
+                },
+              },
+              required: ['subjectOrTime'],
+            },
+          },
+          {
             name: 'summarize_last_meeting',
             description: 'Get details summary of the user most recently completed meeting (topic, time, organizer, attendees, agenda/notes).',
             parameters: { type: 'OBJECT', properties: {} },
@@ -358,6 +380,70 @@ class MeetingBrain {
             attendees: match.attendees || [],
             timeLabel: `${dateStr}, ${newLabel}`,
             joinUrl: updated.event?.joinUrl || match.joinUrl,
+          },
+        ],
+      };
+    }
+
+    if (fnName === 'update_meeting_attendees') {
+      const targetDate = args.date || 'today';
+      const sched = await graphService.getUserMeetings(organizerEmail, targetDate);
+      const q = String(args.subjectOrTime || '').trim().toLowerCase();
+      const normTime = q.replace(/^(\d{1,2})\s*(am|pm)$/i, (_, h, ap) => `${h.padStart(2, '0')}:00 ${ap.toLowerCase()}`);
+      const match = sched.events.find(
+        (e) =>
+          e.id === args.subjectOrTime ||
+          e.subject.toLowerCase().includes(q) ||
+          (e.timeLabel || '').toLowerCase().includes(q) ||
+          (e.timeLabel || '').toLowerCase().includes(normTime)
+      );
+      if (!match) {
+        return { reply: `🔍 No meeting found matching **"${args.subjectOrTime}"** on **${sched.date}**.` };
+      }
+
+      const resolveList = async (items = []) => {
+        const resolved = [];
+        for (const item of items) {
+          const s = String(item || '').trim();
+          if (!s) continue;
+          if (s.includes('@')) {
+            resolved.push({ displayName: s.split('@')[0], mail: s });
+          } else {
+            const emps = await graphService.findEmployees(s);
+            if (emps.length) resolved.push(emps[0]);
+          }
+        }
+        return resolved;
+      };
+
+      const toAdd = await resolveList(args.addNamesOrEmails || []);
+      const toRemove = await resolveList(args.removeNamesOrEmails || []);
+      if (!toAdd.length && !toRemove.length) {
+        return { reply: '⚠️ Could not find any matching employee name or email to add or remove.' };
+      }
+
+      const updated = await graphService.updateMeetingAttendees(
+        organizerEmail,
+        match.id,
+        toAdd.map((r) => r.mail),
+        toRemove.map((r) => r.mail)
+      );
+      const changes = [];
+      if (toAdd.length) changes.push(`➕ **Added:** ${toAdd.map((r) => r.displayName).join(', ')}`);
+      if (toRemove.length) changes.push(`➖ **Removed:** ${toRemove.map((r) => r.displayName).join(', ')}`);
+
+      return {
+        reply: `✅ **Meeting Attendees Updated!**\n• **Topic:** ${match.subject}\n• **When:** ${sched.date}, ${match.timeLabel}\n${changes.join('\n')}`,
+        cards: [
+          {
+            id: match.id,
+            subject: match.subject,
+            organizer: match.organizer,
+            organizerEmail: match.organizerEmail,
+            attendeesCount: updated.attendees.length || match.attendeesCount,
+            attendees: updated.attendees,
+            timeLabel: `${sched.date}, ${match.timeLabel}`,
+            joinUrl: match.joinUrl,
           },
         ],
       };

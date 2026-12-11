@@ -1808,8 +1808,10 @@
 
         if (highRows.length || finRows.length || bulletSecs.length || actionPlan.length) {
           window._emailReplyItems = [];
+          const isNoReplySender = (email, name) =>
+            /\b(no-?reply|donotreply|do-not-reply|mailer-daemon|notifications?|alerts?|automated)\b/i.test(`${email || ''} ${name || ''}`);
           const registerReplyItem = (row, fallbackTopic) => {
-            if (!row.fromEmail && !row.emailId) return '';
+            if ((!row.fromEmail && !row.emailId) || isNoReplySender(row.fromEmail, row.fromName)) return '';
             const idx = window._emailReplyItems.length;
             window._emailReplyItems.push({
               emailId: row.emailId || '',
