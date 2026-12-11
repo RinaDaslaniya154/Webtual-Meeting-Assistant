@@ -1484,34 +1484,60 @@
     <main class="main-area">
       <!-- Chat Tab -->
       <section id="tab-chat" class="tab-pane active">
-        <div id="nextMeetingBanner" style="display:none; position:relative; margin:14px 24px 2px; padding:14px 20px; border-radius:16px; border:1px solid #c7d2fe; background:linear-gradient(135deg,#eef2ff 0%,#f5f3ff 65%,#e0e7ff 100%); box-shadow:0 6px 20px rgba(79,70,229,0.08); align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:16px; min-width:0; flex:1;">
-            <div style="width:52px; height:52px; border-radius:14px; background:rgba(79,70,229,0.12); color:#4f46e5; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="3"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-                <circle cx="16.5" cy="16.5" r="3.5" fill="#4f46e5" stroke="#fff" stroke-width="1.5"></circle>
+        <div id="nextMeetingBanner" style="display:none; position:relative; overflow:hidden; margin:16px 26px 4px; padding:18px 26px; border-radius:18px; border:1px solid #d0d5fb; background:linear-gradient(135deg,#eef0ff 0%,#e7e5fd 55%,#dcd8fc 100%); box-shadow:0 8px 24px rgba(79,70,229,0.08); align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap;">
+          <svg aria-hidden="true" viewBox="0 0 600 120" preserveAspectRatio="none" style="position:absolute; right:0; bottom:0; width:65%; height:100%; pointer-events:none; opacity:0.38;">
+            <path d="M120,120 C220,40 360,110 470,35 C530,0 580,20 600,10 L600,120 Z" fill="#c7d2fe"></path>
+            <path d="M220,120 C310,65 440,120 600,50 L600,120 Z" fill="#ddd6fe"></path>
+          </svg>
+          <div style="position:relative; z-index:1; display:flex; align-items:center; gap:22px; min-width:0; flex:1;">
+            <div style="width:60px; height:60px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+              <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
+                <rect x="6" y="12" width="42" height="40" rx="8" fill="#4f46e5"></rect>
+                <rect x="15" y="6" width="5" height="11" rx="2.5" fill="#4338ca"></rect>
+                <rect x="34" y="6" width="5" height="11" rx="2.5" fill="#4338ca"></rect>
+                <rect x="6" y="21" width="42" height="3.5" fill="#c7d2fe" opacity="0.45"></rect>
+                <rect x="13" y="29" width="6" height="6" rx="1.5" fill="#fff"></rect>
+                <rect x="23" y="29" width="6" height="6" rx="1.5" fill="#fff"></rect>
+                <rect x="33" y="29" width="6" height="6" rx="1.5" fill="#fff"></rect>
+                <rect x="13" y="39" width="6" height="6" rx="1.5" fill="#fff"></rect>
+                <rect x="23" y="39" width="6" height="6" rx="1.5" fill="#fff"></rect>
+                <circle cx="46" cy="45" r="12" fill="#4338ca" stroke="#eef0ff" stroke-width="2.5"></circle>
+                <path d="M46 39V45.5L50.5 48" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
               </svg>
             </div>
-            <div style="min-width:0;">
-              <div id="nextMeetingBadge" style="display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; background:#dcfce7; color:#166534; font-size:11.5px; font-weight:700; margin-bottom:5px;">
-                <span style="width:7px; height:7px; border-radius:50%; background:#22c55e; display:inline-block;"></span>
-                <span id="nextMeetingCountdown">Next Meeting</span>
+            <div style="min-width:0; display:flex; flex-direction:column; gap:5px;">
+              <div>
+                <span id="nextMeetingBadge" style="display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px; background:#dcfce7; color:#166534; font-size:12px; font-weight:700;">
+                  <span style="width:7px; height:7px; border-radius:50%; background:#22c55e; display:inline-block;"></span>
+                  <span id="nextMeetingCountdown">Next Meeting</span>
+                </span>
               </div>
-              <div id="nextMeetingTitle" style="font-size:16px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">—</div>
-              <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:3px; font-size:12.5px; color:#475569;">
-                <span id="nextMeetingTime">🕒 —</span>
-                <span id="nextMeetingPeople">👥 —</span>
+              <div id="nextMeetingTitle" style="font-size:17px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">—</div>
+              <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:#334155; font-weight:500;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15.5 14"></polyline>
+                </svg>
+                <span id="nextMeetingTime">—</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:#334155; font-weight:500;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span id="nextMeetingPeople">—</span>
               </div>
             </div>
           </div>
-          <div style="display:flex; align-items:center; gap:12px; padding-left:16px; border-left:1px solid #c7d2fe;">
-            <a id="nextMeetingJoinBtn" href="#" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:999px; background:#4f46e5; color:#fff; font-size:13px; font-weight:600; text-decoration:none; box-shadow:0 4px 12px rgba(79,70,229,0.28); white-space:nowrap;">
-              <span>🎥 Join Teams →</span>
+          <div style="position:relative; z-index:1; display:flex; align-items:center; gap:20px; padding-left:22px; border-left:1px solid #c7d2fe;">
+            <a id="nextMeetingJoinBtn" href="#" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:9px; padding:11px 22px; border-radius:999px; background:#4338ca; color:#fff; font-size:13.5px; font-weight:600; text-decoration:none; box-shadow:0 6px 16px rgba(67,56,202,0.28); white-space:nowrap;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0;">
+                <path d="M15.5 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM20 9h-4.5a1.5 1.5 0 0 0-1.5 1.5v5a3 3 0 0 0 6 0v-5A1.5 1.5 0 0 0 20 9ZM11.5 6.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM13 9H4a2 2 0 0 0-2 2v5.5A4.5 4.5 0 0 0 6.5 21h4a4.5 4.5 0 0 0 4.5-4.5V11a2 2 0 0 0-2-2Z"></path>
+              </svg>
+              <span>Join Teams →</span>
             </a>
-            <button type="button" onclick="dismissNextMeetingBanner()" title="Dismiss" style="background:transparent; border:none; color:#64748b; font-size:18px; line-height:1; cursor:pointer; padding:4px;">&times;</button>
           </div>
         </div>
         <div class="chat-wrap" id="chatWrap">
@@ -2556,7 +2582,7 @@
         }
         _nextMeetingData = m;
         document.getElementById('nextMeetingTitle').textContent = m.subject || 'Upcoming Meeting';
-        document.getElementById('nextMeetingTime').textContent = '🕒 ' + (m.timeLabel || '');
+        document.getElementById('nextMeetingTime').textContent = m.timeLabel || '';
 
         const names = (m.attendees || []).map((a) => a.name || a.email).filter(Boolean);
         let peopleText = m.organizer ? `With ${m.organizer}` : 'Team Meeting';
@@ -2566,7 +2592,7 @@
         } else if (names.length === 1) {
           peopleText = `With ${names[0]}`;
         }
-        document.getElementById('nextMeetingPeople').textContent = '👥 ' + peopleText;
+        document.getElementById('nextMeetingPeople').textContent = peopleText;
 
         const joinBtn = document.getElementById('nextMeetingJoinBtn');
         if (m.joinUrl) {
