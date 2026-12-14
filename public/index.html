@@ -191,15 +191,151 @@
 
     /* Left Sidebar */
     .sidebar {
-      width: 295px;
-      background: var(--sidebar-bg);
+      width: 268px;
+      background: #ffffff;
       border-right: 1px solid var(--border);
-      padding: 20px 18px;
+      padding: 16px 14px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       overflow-y: auto;
       flex-shrink: 0;
+    }
+
+    .hero-mascot-card {
+      background: linear-gradient(155deg, #4338ca 0%, #5b21b6 55%, #7c3aed 100%);
+      border-radius: 16px;
+      padding: 18px 14px 16px;
+      text-align: center;
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(79, 70, 229, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero-mascot-img-wrap {
+      width: 112px;
+      height: 112px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+    }
+
+    .hero-mascot-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 14px;
+      display: block;
+    }
+
+    .hero-mascot-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-mascot-desc {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.85);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .side-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .side-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .side-nav-btn:hover {
+      background: #f5f3ff;
+      color: #4f46e5;
+    }
+
+    .side-nav-btn.active {
+      background: #ede9fe;
+      color: #4338ca;
+      font-weight: 700;
+    }
+
+    .quick-actions-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .qa-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 11px 10px;
+      border-radius: 10px;
+      background: #f8f7ff;
+      border: 1px solid #e9e5ff;
+      color: #1e1b4b;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      line-height: 1.3;
+      transition: all 0.15s ease;
+    }
+
+    .qa-tile:hover {
+      background: #ede9fe;
+      border-color: #c7d2fe;
+      transform: translateY(-1px);
+    }
+
+    .powered-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f5f3ff;
+      color: #5b21b6;
+      border: 1px solid #ddd6fe;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .today-pill-divider {
+      align-self: center;
+      padding: 3px 14px;
+      border-radius: 999px;
+      background: #eef0f6;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 600;
     }
 
     .mascot-wrap {
@@ -1603,6 +1739,7 @@
         <option value="AVshah@webtual.com">Avani Shah (Architect)</option>
         <option value="Rina@webtual.com">Rina Patel</option>
       </select>
+      <div class="powered-pill">✨ Powered by AI</div>
       <div class="mode-pill" id="modePill">Connecting...</div>
       <button class="icon-btn" onclick="location.reload()" title="Refresh">🔄 Refresh</button>
     </div>
@@ -1626,38 +1763,34 @@
   <div class="workspace">
     <!-- Left Sidebar -->
     <aside class="sidebar">
-      <div class="mascot-wrap">
-        <div class="mascot-box">
-          <img class="mascot-img" src="/ai-mascot.jpg" alt="Webtual AI Mascot" />
+      <div class="hero-mascot-card">
+        <div class="hero-mascot-img-wrap">
+          <img class="hero-mascot-img" src="/ai-mascot.jpg" alt="Webtual AI Mascot" />
         </div>
-        <div>
-          <div class="side-kicker">Webtual</div>
-          <div class="side-title">Meeting Assistant</div>
-        </div>
-        <p class="side-desc">An AI-powered assistant to help you manage meetings, save time, and stay productive in
-          Teams.</p>
+        <div class="hero-mascot-title">AI Meeting Assistant</div>
+        <p class="hero-mascot-desc">Plan, manage, and get more from your meetings.</p>
       </div>
 
-      <div class="try-card">
-        <div class="try-title"><span style="color:#5b5fc7;">✨</span> Try asking me...</div>
-        <div class="try-list">
-          <button class="try-btn" onclick="ask('What are my meetings today?')">
-            <span class="try-ico">📅</span> What are my meetings today?
-          </button>
-          <button class="try-btn" onclick="prefillPrompt('Find common free slots today for ')">
-            <span class="try-ico">👥</span> Find common free slots
-          </button>
-          <button class="try-btn" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">
-            <span class="try-ico">➕</span> Schedule a Teams meeting
-          </button>
-          <button class="try-btn" onclick="ask('What are my meetings tomorrow?')">
-            <span class="try-ico">🕒</span> Check tomorrow's meetings
-          </button>
-          <button class="try-btn" onclick="prefillPrompt('Reschedule my meeting at ')">
-            <span class="try-ico">🔄</span> Reschedule a meeting
-          </button>
-        </div>
-      </div>
+      <nav class="side-nav-list">
+        <button class="side-nav-btn active" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0])">
+          <span>💬</span><span>Chat with Assistant</span>
+        </button>
+        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Find common free slots today for ')">
+          <span>📅</span><span>Check Availability</span>
+        </button>
+        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Book a 30 min Teams meeting today at ')">
+          <span>➕</span><span>Book a Meeting</span>
+        </button>
+        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Reschedule my meeting at ')">
+          <span>🔄</span><span>Reschedule / Cancel</span>
+        </button>
+        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); ask('Summarize my last meeting')">
+          <span>📄</span><span>Meeting Summaries</span>
+        </button>
+        <button class="side-nav-btn" onclick="switchTab('email-summary', document.querySelectorAll('.nav-tab')[3])">
+          <span>📧</span><span>Email Summary</span>
+        </button>
+      </nav>
     </aside>
 
     <!-- Right Main Content -->
@@ -1721,7 +1854,8 @@
             </a>
           </div>
         </div>
-        <div class="chat-wrap" id="chatWrap">
+        <div class="chat-wrap" id="chatWrap" style="background:#f8f9fd;">
+          <div class="today-pill-divider">Today</div>
           <div class="msg-block bot">
             <div class="msg-meta-row">
               <span class="msg-sender">Webtual Meeting Assistant</span>
@@ -1826,6 +1960,33 @@
             </div>
             <div class="upcoming-list" id="upcomingMeetingsList">
               <div style="font-size:12px; color:#64748b; padding:8px 0;">Loading today's schedule...</div>
+            </div>
+          </div>
+
+          <div class="glance-card">
+            <div class="glance-head" style="margin-bottom:10px;">
+              <div class="glance-title">
+                <span style="color:#4f46e5;">⚡</span>
+                <span>Quick Actions</span>
+              </div>
+            </div>
+            <div class="quick-actions-grid">
+              <button type="button" class="qa-tile" onclick="prefillPrompt('Find common free slots today for ')">
+                <span style="font-size:15px;">👥</span>
+                <span>Check Team Availability</span>
+              </button>
+              <button type="button" class="qa-tile" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">
+                <span style="font-size:15px;">📅</span>
+                <span>Book a Teams Meeting</span>
+              </button>
+              <button type="button" class="qa-tile" onclick="prefillPrompt('Reschedule my meeting at ')">
+                <span style="font-size:15px;">🔄</span>
+                <span>Reschedule / Cancel Meeting</span>
+              </button>
+              <button type="button" class="qa-tile" onclick="ask('Summarize my last meeting')">
+                <span style="font-size:15px;">📄</span>
+                <span>Generate Meeting Summary</span>
+              </button>
             </div>
           </div>
         </aside>
