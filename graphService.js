@@ -876,6 +876,98 @@ class GraphService {
     );
     return { mode: 'live', sent: true, to: toEmail, subject: subject || 'Re: Follow-up' };
   }
+
+  async getWeeklyMeetingStats(userEmail) {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+    const dayOfWeek = nowIst.getUTCDay(); // 0=Sun..6=Sat
+    const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+    const thisMonIst = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate() + diffToMon));
+    const thisMonStr = thisMonIst.toISOString().slice(0, 10);
+    const thisSunIst = new Date(thisMonIst.getTime() + 6 * 86400000);
+    const thisSunStr = thisSunIst.toISOString().slice(0, 10);
+
+    const lastMonIst = new Date(thisMonIst.getTime() - 7 * 86400000);
+    const lastMonStr = lastMonIst.toISOString().slice(0, 10);
+    const lastSunIst = new Date(thisMonIst.getTime() - 86400000);
+    const lastSunStr = lastSunIst.toISOString().slice(0, 10);
+
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const buildSummary = (thisEvents, lastEvents) => {
+      const calcHours = (list) => {
+        const totalMin = list.reduce((sum, e) => {
+          const s = this.parseIstDate(e.start?.dateTime || e.start).getTime();
+          const en = this.parseIstDate(e.end?.dateTime || e.end).getTime();
+          const mins = Number.isFinite(s) && Number.isFinite(en) && en > s ? (en - s) / 60000 : 30;
+          return sum + Math.min(mins, 480);
+        }, 0);
+        return Math.round((totalMin / 60) * 10) / 10;
+      };
+
+      const thisWeekCount = thisEvents.length;
+      const lastWeekCount = lastEvents.length;
+      const thisWeekHours = calcHours(thisEvents);
+      const lastWeekHours = calcHours(lastEvents);
+
+      let deltaLabel = '0%';
+      if (lastWeekCount === 0 && thisWeekCount > 0) {
+        deltaLabel = 'New';
+      } else if (lastWeekCount > 0) {
+        const pct = Math.round(((thisWeekCount - lastWeekCount) / lastWeekCount) * 100);
+        deltaLabel = pct > 0 ? `+${pct}%` : `${pct}%`;
+      }
+
+      const dailyBreakdown = dayNames.map((dayLabel, i) => {
+        const dStr = new Date(thisMonIst.getTime() + i * 86400000).toISOString().slice(0, 10);
+        const dayEvents = thisEvents.filter((e) => String(e.start?.dateTime || e.start || '').startsWith(dStr));
+        return {
+          dayLabel,
+          dateStr: dStr,
+          count: dayEvents.length,
+          hours: calcHours(dayEvents),
+        };
+      });
+
+      const fmtHours = (h) => (Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`);
+      return {
+        thisWeekCount,
+        thisWeekHours,
+        thisWeekHoursLabel: fmtHours(thisWeekHours),
+        lastWeekCount,
+        lastWeekHours,
+        deltaLabel,
+        weekRange: `${thisMonStr} – ${thisSunStr}`,
+        dailyBreakdown,
+      };
+    };
+
+    if (!this.isConfigured) {
+      const demoThis = this.demoEvents.filter((e) => e.start.slice(0, 10) >= thisMonStr && e.start.slice(0, 10) <= thisSunStr);
+      return buildSummary(demoThis, []);
+    }
+
+    const token = await this.getGraphToken();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Prefer: 'outlook.timezone="India Standard Time"',
+    };
+    const fetchRange = async (startStr, endStr) => {
+      const startDt = encodeURIComponent(`${startStr}T00:00:00+05:30`);
+      const endDt = encodeURIComponent(`${endStr}T23:59:59+05:30`);
+      const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,isCancelled&$top=50`;
+      const res = await axios.get(url, { headers });
+      return (res.data.value || []).filter(
+        (e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:')
+      );
+    };
+
+    const [thisEvents, lastEvents] = await Promise.all([
+      fetchRange(thisMonStr, thisSunStr),
+      fetchRange(lastMonStr, lastSunStr),
+    ]);
+    return buildSummary(thisEvents, lastEvents);
+  }
 }
 
 module.exports = new GraphService();
