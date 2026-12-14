@@ -589,20 +589,30 @@
     }
 
     .upcoming-item.is-next {
-      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
-      border-color: #c7d2fe;
-      border-left-width: 4px;
-      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.1);
+      background: linear-gradient(135deg, #e0e7ff 0%, #ede9fe 100%);
+      border: 1.5px solid #818cf8;
+      border-left: 5px solid #4338ca;
+      padding: 11px 12px 11px 13px;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.16);
+    }
+
+    .upcoming-item.is-next .upcoming-subj {
+      font-size: 13.5px;
+      color: #1e1b4b;
+    }
+
+    .upcoming-item.is-next .upcoming-time {
+      color: #3730a3;
     }
 
     .upcoming-next-pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 1px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: #dcfce7;
-      color: #166534;
+      background: #16a34a;
+      color: #ffffff;
       font-size: 10px;
       font-weight: 700;
       margin-left: 6px;
@@ -2924,7 +2934,7 @@
           const isNext = idx === 0;
           const isNow = isNext && m.startMs && nowMs >= m.startMs;
           const nextBadge = isNext
-            ? `<span class="upcoming-next-pill"><span style="width:5px;height:5px;border-radius:50%;background:#22c55e;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
+            ? `<span class="upcoming-next-pill"><span style="width:5px;height:5px;border-radius:50%;background:#ffffff;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
             : '';
           const joinHtml = m.joinUrl
             ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer">🎥 Join</a>`
