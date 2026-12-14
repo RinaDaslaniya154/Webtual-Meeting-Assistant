@@ -2190,14 +2190,15 @@
 
   <!-- Weekly Meeting Statistics Modal -->
   <div class="modal-backdrop" id="statsModal" onclick="if(event.target===this) closeStatsModal()">
-    <div class="modal-card" style="max-width:440px;">
-      <div class="modal-header">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header" style="background:linear-gradient(135deg,#4338ca 0%,#5b21b6 100%);">
         <div class="modal-title">📊 Weekly Meeting Statistics</div>
         <button class="modal-close" onclick="closeStatsModal()" title="Close">&times;</button>
       </div>
-      <div class="modal-body" id="statsModalBody"></div>
-      <div class="modal-footer">
-        <button class="btn-primary" onclick="closeStatsModal()">Close</button>
+      <div class="modal-body" id="statsModalBody" style="gap:16px;"></div>
+      <div class="modal-footer" style="justify-content:space-between; align-items:center;">
+        <div id="statsBusiestBadge" style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; background:#f5f3ff; border:1px solid #ddd6fe; color:#4338ca; font-size:12px; font-weight:600;"></div>
+        <button class="btn-primary" onclick="closeStatsModal()" style="padding:8px 20px; border-radius:9px;">Close</button>
       </div>
     </div>
   </div>
@@ -3050,27 +3051,70 @@
     function openStatsModal() {
       const modal = document.getElementById('statsModal');
       const bodyEl = document.getElementById('statsModalBody');
+      const busiestEl = document.getElementById('statsBusiestBadge');
       if (!modal || !bodyEl) return;
       if (!_weeklyStatsData) {
         bodyEl.innerHTML = '<div style="font-size:13px; color:#64748b;">Loading weekly meeting statistics...</div>';
+        if (busiestEl) busiestEl.textContent = '';
       } else {
         const s = _weeklyStatsData;
-        const maxC = Math.max(1, ...(s.dailyBreakdown || []).map((d) => d.count));
+        const days = s.dailyBreakdown || [];
+        const maxC = Math.max(1, ...days.map((d) => d.count));
+        const busiest = days.reduce((best, cur) => (cur.count > (best?.count ?? -1) ? cur : best), null);
+        const fullDayNames = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+        const dl = s.deltaLabel || '0%';
+        const isUp = dl.startsWith('+') || dl === 'New';
+        const isDown = dl.startsWith('-');
+        const deltaBadgeBg = isUp ? '#dcfce7' : isDown ? '#ffe4e6' : '#f1f5f9';
+        const deltaBadgeColor = isUp ? '#15803d' : isDown ? '#be123c' : '#475569';
+
         bodyEl.innerHTML = `
-          <div style="font-size:12px; color:#475569; margin-bottom:10px;">Week: <strong>${escHtml(s.weekRange || '')}</strong> • Last Week: <strong>${s.lastWeekCount}</strong> meetings (${s.lastWeekHours}h)</div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            ${(s.dailyBreakdown || []).map((d) => {
-              const pct = Math.round((d.count / maxC) * 100);
-              return `
-                <div style="display:flex; align-items:center; gap:10px; font-size:12.5px;">
-                  <div style="width:36px; font-weight:700; color:#334155;">${escHtml(d.dayLabel)}</div>
-                  <div style="flex:1; height:10px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
-                    <div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#4f46e5,#7c3aed); border-radius:999px;"></div>
-                  </div>
-                  <div style="width:92px; text-align:right; color:#475569; font-weight:600;">${d.count} mtg (${d.hours}h)</div>
-                </div>`;
-            }).join('')}
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
+            <span>Week: <strong style="color:#1e293b;">${escHtml(s.weekRange || '')}</strong></span>
+            <span>Last Week: <strong style="color:#1e293b;">${s.lastWeekCount} mtg (${s.lastWeekHours}h)</strong></span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;">
+            <div style="background:linear-gradient(145deg,#eef2ff 0%,#f5f3ff 100%); border:1px solid #c7d2fe; border-radius:12px; padding:12px; text-align:center;">
+              <div style="font-size:22px; font-weight:800; color:#3730a3; line-height:1.1;">${s.thisWeekCount ?? 0}</div>
+              <div style="font-size:11.5px; font-weight:600; color:#475569; margin-top:4px;">This Week</div>
+            </div>
+            <div style="background:linear-gradient(145deg,#ecfdf5 0%,#f0fdf4 100%); border:1px solid #a7f3d0; border-radius:12px; padding:12px; text-align:center;">
+              <div style="font-size:22px; font-weight:800; color:#065f46; line-height:1.1;">${escHtml(s.thisWeekHoursLabel || '0h')}</div>
+              <div style="font-size:11.5px; font-weight:600; color:#475569; margin-top:4px;">Total Hours</div>
+            </div>
+            <div style="background:linear-gradient(145deg,#faf5ff 0%,#f3e8ff 100%); border:1px solid #e9d5ff; border-radius:12px; padding:12px; text-align:center;">
+              <span style="display:inline-block; padding:3px 10px; border-radius:999px; background:${deltaBadgeBg}; color:${deltaBadgeColor}; font-size:15px; font-weight:800;">${escHtml(dl)}</span>
+              <div style="font-size:11.5px; font-weight:600; color:#475569; margin-top:4px;">vs Last Week</div>
+            </div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:16px 14px 12px;">
+            <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:12px;">Daily Breakdown (Meetings)</div>
+            <div style="position:relative; height:150px; display:grid; grid-template-columns:repeat(7,1fr); gap:10px; align-items:end; padding:18px 6px 0; border-bottom:1px solid #cbd5e1; background-image:repeating-linear-gradient(to top, transparent, transparent 35px, #e2e8f0 35px, #e2e8f0 36px);">
+              ${days.map((d) => {
+                const barPx = d.count > 0 ? Math.max(18, Math.round((d.count / maxC) * 116)) : 4;
+                const isPeak = busiest && busiest.count > 0 && d.dayLabel === busiest.dayLabel;
+                const barBg = d.count === 0
+                  ? '#cbd5e1'
+                  : isPeak
+                    ? 'linear-gradient(180deg,#6366f1 0%,#4338ca 100%)'
+                    : 'linear-gradient(180deg,#a5b4fc 0%,#6366f1 100%)';
+                return `
+                  <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;" title="${escHtml(d.dayLabel)}: ${d.count} meetings (${d.hours}h)">
+                    <div style="font-size:11.5px; font-weight:700; color:${d.count > 0 ? '#1e1b4b' : '#94a3b8'}; margin-bottom:4px;">${d.count}</div>
+                    <div style="width:100%; max-width:34px; height:${barPx}px; background:${barBg}; border-radius:7px 7px 0 0; transition:height 0.25s ease;"></div>
+                  </div>`;
+              }).join('')}
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:10px; padding:6px 6px 0; text-align:center;">
+              ${days.map((d) => `<div style="font-size:11.5px; font-weight:700; color:#475569;">${escHtml(d.dayLabel)}</div>`).join('')}
+            </div>
           </div>`;
+
+        if (busiestEl) {
+          busiestEl.innerHTML = busiest && busiest.count > 0
+            ? `✨ Busiest Day: <strong>${fullDayNames[busiest.dayLabel] || busiest.dayLabel}</strong> (${busiest.count} mtg • ${busiest.hours}h)`
+            : '✨ No meetings scheduled this week yet';
+        }
       }
       modal.classList.add('open');
     }
