@@ -526,42 +526,63 @@
     .glance-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 9px;
     }
 
     .glance-stat-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px 8px;
+      border-radius: 12px;
+      padding: 12px 8px;
       text-align: center;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.16s ease;
     }
 
     .glance-stat-box:hover {
-      background: #eef2ff;
-      border-color: #c7d2fe;
-      transform: translateY(-1px);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
     }
+
+    .glance-stat-box.stat-indigo {
+      background: linear-gradient(145deg, #eef2ff 0%, #f5f3ff 100%);
+      border-color: #c7d2fe;
+    }
+
+    .glance-stat-box.stat-indigo .glance-stat-num { color: #3730a3; }
+
+    .glance-stat-box.stat-emerald {
+      background: linear-gradient(145deg, #ecfdf5 0%, #f0fdf4 100%);
+      border-color: #a7f3d0;
+    }
+
+    .glance-stat-box.stat-emerald .glance-stat-num { color: #065f46; }
+
+    .glance-stat-box.stat-rose {
+      background: linear-gradient(145deg, #fff1f2 0%, #fef2f2 100%);
+      border-color: #fecdd3;
+    }
+
+    .glance-stat-box.stat-rose .glance-stat-num { color: #9f1239; }
 
     .glance-stat-top {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      margin-bottom: 3px;
+      gap: 6px;
+      margin-bottom: 4px;
     }
 
     .glance-stat-num {
-      font-size: 17px;
-      font-weight: 700;
+      font-size: 19px;
+      font-weight: 800;
       color: #0f172a;
+      line-height: 1;
     }
 
     .glance-stat-lbl {
       font-size: 11px;
-      color: #64748b;
+      color: #475569;
       font-weight: 600;
     }
 
@@ -1908,25 +1929,37 @@
                 </svg>
                 <span>Today at a Glance</span>
               </div>
+              <span id="glanceDatePill" style="font-size:10.5px; font-weight:700; color:#4f46e5; background:#eef2ff; border:1px solid #c7d2fe; padding:2px 8px; border-radius:999px;">Today</span>
             </div>
             <div class="glance-stats">
-              <div class="glance-stat-box" onclick="ask('What are my meetings today?')" title="View today's meetings">
+              <div class="glance-stat-box stat-indigo" onclick="ask('What are my meetings today?')" title="View today's meetings">
                 <div class="glance-stat-top">
-                  <span style="font-size:14px;">📅</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
                   <span class="glance-stat-num" id="glanceMeetingsCount">—</span>
                 </div>
                 <div class="glance-stat-lbl">Meetings</div>
               </div>
-              <div class="glance-stat-box" onclick="ask('Find common free slots today for me')" title="View available free slots">
+              <div class="glance-stat-box stat-emerald" onclick="ask('Find common free slots today for me')" title="View available free slots">
                 <div class="glance-stat-top">
-                  <span style="font-size:14px;">🕒</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                  </svg>
                   <span class="glance-stat-num" id="glanceFreeCount">—</span>
                 </div>
                 <div class="glance-stat-lbl">Free Slots</div>
               </div>
-              <div class="glance-stat-box" onclick="switchTab('email-summary', document.querySelectorAll('.nav-tab')[3])" title="View priority & unread emails">
+              <div class="glance-stat-box stat-rose" onclick="switchTab('email-summary', document.querySelectorAll('.nav-tab')[3])" title="View priority & unread emails">
                 <div class="glance-stat-top">
-                  <span style="font-size:14px;">🚩</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                    <line x1="4" y1="22" x2="4" y2="15"></line>
+                  </svg>
                   <span class="glance-stat-num" id="glanceFollowUpsCount">—</span>
                 </div>
                 <div class="glance-stat-lbl">Follow-ups</div>
