@@ -320,6 +320,43 @@ app.get('/api/next-meeting', async (req, res) => {
   }
 });
 
+app.get('/api/today-glance', async (req, res) => {
+  try {
+    const userEmail = req.query.userEmail || graphService.defaultOrganizer;
+    const nowMs = Date.now();
+    const [schedRes, freeRes, mailRes] = await Promise.allSettled([
+      graphService.getUserMeetings(userEmail, 'today'),
+      graphService.findCommonFreeSlots([userEmail], 'today', 30, userEmail, false),
+      graphService.getRecentEmails(userEmail, 15),
+    ]);
+
+    const events = schedRes.status === 'fulfilled' ? (schedRes.value.events || []) : [];
+    const freeSlots = freeRes.status === 'fulfilled' ? (freeRes.value.freeSlots || []) : [];
+    const emails = mailRes.status === 'fulfilled' ? (mailRes.value.emails || []) : [];
+
+    const mapped = events
+      .map((e) => ({
+        ...e,
+        startMs: graphService.parseIstDate(e.start).getTime(),
+        endMs: graphService.parseIstDate(e.end).getTime(),
+      }))
+      .sort((a, b) => a.startMs - b.startMs);
+
+    const upcoming = mapped.filter((e) => Number.isFinite(e.endMs) && e.endMs > nowMs);
+    const followUpsCount = emails.filter((m) => !m.isRead || m.importance === 'high').length;
+
+    res.json({
+      success: true,
+      meetingsCount: mapped.length,
+      freeSlotsCount: freeSlots.length,
+      followUpsCount,
+      upcomingMeetings: upcoming,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Webtual Meeting Assistant running at http://localhost:${PORT}`);
   if (graphService.isConfigured) {
