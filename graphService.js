@@ -717,7 +717,7 @@ class GraphService {
       (e) =>
         !e.isCancelled &&
         !String(e.subject || '').toLowerCase().startsWith('canceled:') &&
-        new Date(e.end?.dateTime).getTime() <= nowMs
+        this.parseIstDate(e.end?.dateTime).getTime() <= nowMs
     );
     const e = completed[0];
     if (!e) return null;
@@ -728,8 +728,8 @@ class GraphService {
         email: a.emailAddress?.address || '',
       }))
       .filter((a) => a.email || a.name);
-    const rawNotes = String(e.bodyPreview || '').replace(/\s+/g, ' ').trim();
-    const cleanNotes = rawNotes && !rawNotes.startsWith('____') ? rawNotes.slice(0, 260) : '';
+    const rawNotes = String(e.bodyPreview || '').split(/_{5,}|Microsoft Teams (?:Need help\?|meeting)/i)[0].replace(/\s+/g, ' ').trim();
+    const cleanNotes = rawNotes ? rawNotes.slice(0, 260) : '';
     const dateStr = String(e.start?.dateTime || '').slice(0, 10);
 
     return {
