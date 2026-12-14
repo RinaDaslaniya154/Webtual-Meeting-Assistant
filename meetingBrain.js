@@ -139,12 +139,13 @@ class MeetingBrain {
           },
           {
             name: 'cancel_meeting',
-            description: 'Cancel a meeting by subject or ID.',
+            description: 'Cancel or remove one meeting (by subject, time like "3:30 PM", or ID) OR cancel all meetings on a date (set cancelAll=true when user says "remove all today meetings").',
             parameters: {
               type: 'OBJECT',
               properties: {
-                subjectOrId: { type: 'STRING', description: 'Meeting subject or event ID to cancel' },
-                date: { type: 'STRING', description: 'Date like "today", "tomorrow"' },
+                subjectOrId: { type: 'STRING', description: 'Meeting subject, start time (e.g. "3:30 PM"), event ID, or "all"' },
+                cancelAll: { type: 'BOOLEAN', description: 'Set true when user asks to cancel/remove ALL meetings on the date' },
+                date: { type: 'STRING', description: 'Date like "today", "tomorrow", or "YYYY-MM-DD"' },
               },
               required: ['subjectOrId'],
             },
@@ -344,9 +345,41 @@ class MeetingBrain {
     }
 
     if (fnName === 'cancel_meeting') {
-      const sched = await graphService.getUserMeetings(organizerEmail, args.date || 'today');
-      const targetLower = (args.subjectOrId || '').toLowerCase();
-      const match = sched.events.find((e) => e.id === args.subjectOrId || e.subject.toLowerCase().includes(targetLower));
+      const targetDate = args.date || 'today';
+      const sched = await graphService.getUserMeetings(organizerEmail, targetDate);
+      const targetLower = String(args.subjectOrId || '').trim().toLowerCase();
+      const wantsAll = Boolean(args.cancelAll) || /^all(\s+(?:today'?s\s+)?meetings?)?$/i.test(targetLower);
+
+      if (wantsAll) {
+        const nowMs = Date.now();
+        let targets = sched.events || [];
+        if (/^today$/i.test(targetDate)) {
+          const upcoming = targets.filter((e) => graphService.parseIstDate(e.end).getTime() > nowMs);
+          if (upcoming.length) targets = upcoming;
+        }
+        if (!targets.length) {
+          return { reply: `🔍 No meetings found on **${sched.date}** to cancel.` };
+        }
+        const cancelledLines = [];
+        for (const m of targets) {
+          await graphService.cancelMeeting(organizerEmail, m.id);
+          cancelledLines.push(`• *${m.subject}* (${m.timeLabel})`);
+        }
+        return {
+          reply: `🗑️ **Cancelled ${cancelledLines.length} Meeting(s) on ${sched.date}:**\n${cancelledLines.join('\n')}\n\nAttendees have been notified.`,
+        };
+      }
+
+      const normTime = targetLower
+        .replace(/^(\d{1,2})\s*(am|pm)$/i, (_, h, ap) => `${h.padStart(2, '0')}:00 ${ap.toLowerCase()}`)
+        .replace(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i, (_, h, m, ap) => `${h.padStart(2, '0')}:${m} ${ap.toLowerCase()}`);
+      const match = sched.events.find(
+        (e) =>
+          e.id === args.subjectOrId ||
+          e.subject.toLowerCase().includes(targetLower) ||
+          (e.timeLabel || '').toLowerCase().includes(targetLower) ||
+          (e.timeLabel || '').toLowerCase().includes(normTime)
+      );
       if (!match) {
         return { reply: `🔍 No meeting found matching **"${args.subjectOrId}"** on **${sched.date}**.` };
       }
