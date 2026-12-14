@@ -2026,8 +2026,7 @@
                 </svg>
                 <span>Upcoming Meetings</span>
               </div>
-              <button type="button" class="glance-link" onclick="ask('What are my meetings today?')">View Calendar
-                →</button>
+              <button type="button" class="glance-link" onclick="openCalendarModal()">View Calendar →</button>
             </div>
             <div class="upcoming-list" id="upcomingMeetingsList">
               <div style="font-size:12px; color:#64748b; padding:8px 0;">Loading today's schedule...</div>
@@ -2210,6 +2209,35 @@
         </div>
         <button class="btn-primary" onclick="closeStatsModal()"
           style="padding:8px 20px; border-radius:9px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Monthly Calendar Modal -->
+  <div class="modal-backdrop" id="calendarModal" onclick="if(event.target===this) closeCalendarModal()">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header" style="background:linear-gradient(135deg,#4338ca 0%,#5b21b6 100%);">
+        <div class="modal-title">📅 My Calendar</div>
+        <button class="modal-close" onclick="closeCalendarModal()" title="Close">&times;</button>
+      </div>
+      <div class="modal-body" style="gap:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <button type="button" class="btn-outline" onclick="changeCalendarMonth(-1)" style="padding:5px 12px;">◀ Prev</button>
+          <div id="calMonthTitle" style="font-size:15px; font-weight:700; color:#0f172a;">—</div>
+          <button type="button" class="btn-outline" onclick="changeCalendarMonth(1)" style="padding:5px 12px;">Next ▶</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px; text-align:center; font-size:11px; font-weight:700; color:#64748b;">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <div id="calGrid" style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px;"></div>
+        <div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+          <div id="calSelectedLabel" style="font-size:12.5px; font-weight:700; color:#1e1b4b; margin-bottom:8px;">Meetings</div>
+          <div id="calDayEvents" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between; align-items:center;">
+        <a href="https://outlook.office.com/calendar/" target="_blank" rel="noopener noreferrer" style="font-size:12.5px; font-weight:600; color:#4f46e5; text-decoration:none;">Open in Outlook ↗</a>
+        <button class="btn-primary" onclick="closeCalendarModal()" style="padding:8px 20px; border-radius:9px;">Close</button>
       </div>
     </div>
   </div>
@@ -3133,6 +3161,116 @@
     function closeStatsModal() {
       const m = document.getElementById('statsModal');
       if (m) m.classList.remove('open');
+    }
+
+    let _calYear = null;
+    let _calMonth = null;
+    let _calSelectedDate = '';
+    let _calEvents = [];
+
+    function getIstTodayStr() {
+      return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+
+    function openCalendarModal() {
+      const todayStr = getIstTodayStr();
+      const [y, m] = todayStr.split('-').map(Number);
+      _calYear = y;
+      _calMonth = m;
+      _calSelectedDate = todayStr;
+      document.getElementById('calendarModal').classList.add('open');
+      fetchAndRenderCalendar();
+    }
+
+    function closeCalendarModal() {
+      const m = document.getElementById('calendarModal');
+      if (m) m.classList.remove('open');
+    }
+
+    function changeCalendarMonth(delta) {
+      _calMonth += delta;
+      if (_calMonth < 1) { _calMonth = 12; _calYear -= 1; }
+      if (_calMonth > 12) { _calMonth = 1; _calYear += 1; }
+      _calSelectedDate = `${_calYear}-${String(_calMonth).padStart(2, '0')}-01`;
+      fetchAndRenderCalendar();
+    }
+
+    function selectCalendarDate(dateStr) {
+      _calSelectedDate = dateStr;
+      renderCalendarView();
+    }
+
+    async function fetchAndRenderCalendar() {
+      const gridEl = document.getElementById('calGrid');
+      const titleEl = document.getElementById('calMonthTitle');
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      if (titleEl) titleEl.textContent = `${monthNames[_calMonth - 1]} ${_calYear}`;
+      if (gridEl) gridEl.innerHTML = '<div style="grid-column:span 7; text-align:center; padding:18px; color:#64748b; font-size:12.5px;">Loading calendar...</div>';
+      try {
+        const res = await fetch(`/api/calendar-month?userEmail=${encodeURIComponent(activeUserEmail || '')}&year=${_calYear}&month=${_calMonth}`);
+        const data = await res.json();
+        _calEvents = data.success ? (data.events || []) : [];
+      } catch (e) {
+        _calEvents = [];
+      }
+      renderCalendarView();
+    }
+
+    function renderCalendarView() {
+      const gridEl = document.getElementById('calGrid');
+      const dayEventsEl = document.getElementById('calDayEvents');
+      const selLabelEl = document.getElementById('calSelectedLabel');
+      if (!gridEl || !dayEventsEl) return;
+
+      const todayStr = getIstTodayStr();
+      const firstDayJs = new Date(Date.UTC(_calYear, _calMonth - 1, 1)).getUTCDay(); // 0=Sun..6=Sat
+      const startPad = firstDayJs === 0 ? 6 : firstDayJs - 1; // Mon=0..Sun=6
+      const daysInMonth = new Date(Date.UTC(_calYear, _calMonth, 0)).getUTCDate();
+
+      const eventDates = new Set(_calEvents.map((e) => e.dateStr));
+      let cellsHtml = '';
+      for (let i = 0; i < startPad; i++) {
+        cellsHtml += '<div></div>';
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${_calYear}-${String(_calMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isSel = dateStr === _calSelectedDate;
+        const isToday = dateStr === todayStr;
+        const hasEvt = eventDates.has(dateStr);
+        const bg = isSel ? '#4f46e5' : isToday ? '#eef2ff' : '#f8fafc';
+        const col = isSel ? '#ffffff' : isToday ? '#4338ca' : '#0f172a';
+        const brd = isSel ? '#4f46e5' : isToday ? '#a5b4fc' : '#e2e8f0';
+        const dotCol = isSel ? '#ffffff' : '#4f46e5';
+        cellsHtml += `
+          <button type="button" onclick="selectCalendarDate('${dateStr}')" style="height:40px; border-radius:10px; border:1px solid ${brd}; background:${bg}; color:${col}; font-family:inherit; font-size:12.5px; font-weight:${isSel || isToday ? '700' : '600'}; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;">
+            <span>${d}</span>
+            ${hasEvt ? `<span style="width:5px; height:5px; border-radius:50%; background:${dotCol};"></span>` : '<span style="width:5px; height:5px;"></span>'}
+          </button>`;
+      }
+      gridEl.innerHTML = cellsHtml;
+
+      const dayList = _calEvents.filter((e) => e.dateStr === _calSelectedDate);
+      if (selLabelEl) {
+        selLabelEl.textContent = _calSelectedDate === todayStr
+          ? `Today (${_calSelectedDate}) • ${dayList.length} Meeting(s)`
+          : `${_calSelectedDate} • ${dayList.length} Meeting(s)`;
+      }
+      if (!dayList.length) {
+        dayEventsEl.innerHTML = `
+          <div style="text-align:center; padding:12px; color:#64748b; font-size:12px;">
+            No meetings on this date.
+            <button type="button" class="glance-link" style="margin-left:6px;" onclick="closeCalendarModal(); prefillPrompt('Book a 30 min Teams meeting on ${_calSelectedDate} at ')">+ Book Meeting</button>
+          </div>`;
+        return;
+      }
+      dayEventsEl.innerHTML = dayList.map((m) => `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 11px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; border-left:3.5px solid #4f46e5;">
+          <div style="min-width:0;">
+            <div style="font-size:11px; color:#64748b; font-weight:600;">${escHtml(m.timeLabel)}</div>
+            <div style="font-size:12.5px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(m.subject)}</div>
+          </div>
+          ${m.joinUrl ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer">🎥 Join</a>` : ''}
+        </div>`).join('');
     }
 
     async function loadTodayGlance() {

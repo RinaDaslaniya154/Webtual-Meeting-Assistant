@@ -968,6 +968,62 @@ class GraphService {
     ]);
     return buildSummary(thisEvents, lastEvents);
   }
+
+  async getMonthMeetings(userEmail, year, month) {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+    const y = Number(year) || nowIst.getUTCFullYear();
+    const m = Number(month) || (nowIst.getUTCMonth() + 1); // 1-12
+    const mm = String(m).padStart(2, '0');
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const startStr = `${y}-${mm}-01`;
+    const endStr = `${y}-${mm}-${String(lastDay).padStart(2, '0')}`;
+
+    if (!this.isConfigured) {
+      const events = this.demoEvents
+        .filter((e) => {
+          const d = e.start.slice(0, 10);
+          return d >= startStr && d <= endStr;
+        })
+        .map((e) => ({
+          id: e.id,
+          subject: e.subject,
+          dateStr: e.start.slice(0, 10),
+          timeLabel: `${this.formatTimeIst(e.start)} – ${this.formatTimeIst(e.end)} (IST)`,
+          organizer: e.organizer,
+          attendeesCount: e.attendees.length,
+          joinUrl: e.joinUrl,
+        }));
+      return { year: y, month: m, events };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Prefer: 'outlook.timezone="India Standard Time"',
+    };
+    const startDt = encodeURIComponent(`${startStr}T00:00:00+05:30`);
+    const endDt = encodeURIComponent(`${endStr}T23:59:59+05:30`);
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,organizer,attendees,onlineMeeting,isCancelled&$orderby=start/dateTime&$top=100`;
+    const res = await axios.get(url, { headers });
+
+    const events = (res.data.value || [])
+      .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
+      .map((e) => {
+        const startRaw = e.start?.dateTime || '';
+        const endRaw = e.end?.dateTime || '';
+        return {
+          id: e.id,
+          subject: e.subject || 'Untitled Meeting',
+          dateStr: startRaw.slice(0, 10),
+          timeLabel: `${this.formatTimeIst(startRaw)} – ${this.formatTimeIst(endRaw)} (IST)`,
+          organizer: e.organizer?.emailAddress?.name || targetEmail,
+          attendeesCount: (e.attendees || []).length || 1,
+          joinUrl: e.onlineMeeting?.joinUrl || null,
+        };
+      });
+    return { year: y, month: m, events };
+  }
 }
 
 module.exports = new GraphService();

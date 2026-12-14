@@ -379,6 +379,16 @@ app.get('/api/today-glance', async (req, res) => {
   }
 });
 
+app.get('/api/calendar-month', async (req, res) => {
+  try {
+    const userEmail = req.query.userEmail || graphService.defaultOrganizer;
+    const data = await graphService.getMonthMeetings(userEmail, req.query.year, req.query.month);
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`🚀 Webtual Meeting Assistant running at http://localhost:${PORT}`);
   if (graphService.isConfigured) {
