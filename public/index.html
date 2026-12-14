@@ -2048,7 +2048,8 @@
             <div class="glance-stats">
               <div class="glance-stat-box stat-indigo" onclick="openStatsModal()" title="View weekly meeting breakdown">
                 <div class="glance-stat-top">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="4" width="18" height="18" rx="3"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
                     <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -2060,7 +2061,8 @@
               </div>
               <div class="glance-stat-box stat-emerald" onclick="openStatsModal()" title="View weekly meeting hours">
                 <div class="glance-stat-top">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="9"></circle>
                     <polyline points="12 7 12 12 15.5 14"></polyline>
                   </svg>
@@ -2068,13 +2070,15 @@
                 </div>
                 <div class="glance-stat-lbl">Total Hours</div>
               </div>
-              <div class="glance-stat-box stat-rose" style="background:linear-gradient(145deg,#faf5ff 0%,#f3e8ff 100%); border-color:#e9d5ff;" onclick="openStatsModal()" title="Comparison vs last week">
+              <div class="glance-stat-box stat-rose"
+                onclick="openStatsModal()" title="Comparison vs last week">
                 <div class="glance-stat-top">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
                     <polyline points="17 6 23 6 23 12"></polyline>
                   </svg>
-                  <span class="glance-stat-num" id="statsWeekDelta" style="color:#6d28d9;">—</span>
+                  <span class="glance-stat-num" id="statsWeekDelta">—</span>
                 </div>
                 <div class="glance-stat-lbl">vs last week</div>
               </div>
@@ -2197,8 +2201,11 @@
       </div>
       <div class="modal-body" id="statsModalBody" style="gap:16px;"></div>
       <div class="modal-footer" style="justify-content:space-between; align-items:center;">
-        <div id="statsBusiestBadge" style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; background:#f5f3ff; border:1px solid #ddd6fe; color:#4338ca; font-size:12px; font-weight:600;"></div>
-        <button class="btn-primary" onclick="closeStatsModal()" style="padding:8px 20px; border-radius:9px;">Close</button>
+        <div id="statsBusiestBadge"
+          style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; background:#f5f3ff; border:1px solid #ddd6fe; color:#4338ca; font-size:12px; font-weight:600;">
+        </div>
+        <button class="btn-primary" onclick="closeStatsModal()"
+          style="padding:8px 20px; border-radius:9px;">Close</button>
       </div>
     </div>
   </div>
@@ -3091,19 +3098,19 @@
             <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:12px;">Daily Breakdown (Meetings)</div>
             <div style="position:relative; height:150px; display:grid; grid-template-columns:repeat(7,1fr); gap:10px; align-items:end; padding:18px 6px 0; border-bottom:1px solid #cbd5e1; background-image:repeating-linear-gradient(to top, transparent, transparent 35px, #e2e8f0 35px, #e2e8f0 36px);">
               ${days.map((d) => {
-                const barPx = d.count > 0 ? Math.max(18, Math.round((d.count / maxC) * 116)) : 4;
-                const isPeak = busiest && busiest.count > 0 && d.dayLabel === busiest.dayLabel;
-                const barBg = d.count === 0
-                  ? '#cbd5e1'
-                  : isPeak
-                    ? 'linear-gradient(180deg,#6366f1 0%,#4338ca 100%)'
-                    : 'linear-gradient(180deg,#a5b4fc 0%,#6366f1 100%)';
-                return `
+          const barPx = d.count > 0 ? Math.max(18, Math.round((d.count / maxC) * 116)) : 4;
+          const isPeak = busiest && busiest.count > 0 && d.dayLabel === busiest.dayLabel;
+          const barBg = d.count === 0
+            ? '#cbd5e1'
+            : isPeak
+              ? 'linear-gradient(180deg,#6366f1 0%,#4338ca 100%)'
+              : 'linear-gradient(180deg,#a5b4fc 0%,#6366f1 100%)';
+          return `
                   <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;" title="${escHtml(d.dayLabel)}: ${d.count} meetings (${d.hours}h)">
                     <div style="font-size:11.5px; font-weight:700; color:${d.count > 0 ? '#1e1b4b' : '#94a3b8'}; margin-bottom:4px;">${d.count}</div>
                     <div style="width:100%; max-width:34px; height:${barPx}px; background:${barBg}; border-radius:7px 7px 0 0; transition:height 0.25s ease;"></div>
                   </div>`;
-              }).join('')}
+        }).join('')}
             </div>
             <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:10px; padding:6px 6px 0; text-align:center;">
               ${days.map((d) => `<div style="font-size:11.5px; font-weight:700; color:#475569;">${escHtml(d.dayLabel)}</div>`).join('')}
@@ -3146,9 +3153,7 @@
           if (wc) wc.textContent = data.weeklyStats.thisWeekCount ?? 0;
           if (wh) wh.textContent = data.weeklyStats.thisWeekHoursLabel || '0h';
           if (wd) {
-            const dl = data.weeklyStats.deltaLabel || '0%';
-            wd.textContent = dl;
-            wd.style.color = dl.startsWith('+') || dl === 'New' ? '#059669' : dl.startsWith('-') ? '#e11d48' : '#1e1b4b';
+            wd.textContent = data.weeklyStats.deltaLabel || '0%';
           }
         }
 
