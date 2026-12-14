@@ -910,13 +910,8 @@ class GraphService {
       const thisWeekHours = calcHours(thisEvents);
       const lastWeekHours = calcHours(lastEvents);
 
-      let deltaLabel = '0%';
-      if (lastWeekCount === 0 && thisWeekCount > 0) {
-        deltaLabel = 'New';
-      } else if (lastWeekCount > 0) {
-        const pct = Math.round(((thisWeekCount - lastWeekCount) / lastWeekCount) * 100);
-        deltaLabel = pct > 0 ? `+${pct}%` : `${pct}%`;
-      }
+      const diff = thisWeekCount - lastWeekCount;
+      const deltaLabel = diff > 0 ? `+${diff} mtg` : `${diff} mtg`;
 
       const dailyBreakdown = dayNames.map((dayLabel, i) => {
         const dStr = new Date(thisMonIst.getTime() + i * 86400000).toISOString().slice(0, 10);
