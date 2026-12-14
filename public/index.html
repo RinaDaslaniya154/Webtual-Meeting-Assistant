@@ -2466,6 +2466,7 @@
           box.querySelector('.check-circle').style.background = '#ef4444';
           box.querySelector('.check-circle').textContent = '✕';
           btn.remove();
+          loadTodayGlance();
         } else {
           btn.disabled = false;
           btn.textContent = '🗑️ Cancel';
@@ -2659,6 +2660,7 @@
             attendees: attList,
             joinUrl: data.event.joinUrl
           }], null);
+          loadTodayGlance();
         } else {
           b.textContent = data.error || '⚠️ Could not book slot.';
         }
@@ -2739,7 +2741,11 @@
               botBubble.innerHTML = formatMd(streamedText);
               chatWrap.scrollTop = chatWrap.scrollHeight;
             } else if (type === 'done') {
-              renderAssistantContent(botBubble, payload.reply || streamedText, payload.cards, payload.slots);
+              const finalReply = payload.reply || streamedText;
+              renderAssistantContent(botBubble, finalReply, payload.cards, payload.slots);
+              if (/booked successfully|teams meeting booked|rescheduled|cancelled|attendees updated/i.test(finalReply || '')) {
+                setTimeout(() => loadTodayGlance(), 600);
+              }
             } else if (type === 'error') {
               botBubble.innerHTML = `<span style="color:#dc2626;">⚠️ ${payload.error || 'Something went wrong.'}</span>`;
             }
