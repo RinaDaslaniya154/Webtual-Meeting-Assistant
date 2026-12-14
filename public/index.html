@@ -1771,26 +1771,26 @@
         <p class="hero-mascot-desc">Plan, manage, and get more from your meetings.</p>
       </div>
 
-      <nav class="side-nav-list">
-        <button class="side-nav-btn active" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0])">
-          <span>💬</span><span>Chat with Assistant</span>
-        </button>
-        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Find common free slots today for ')">
-          <span>📅</span><span>Check Availability</span>
-        </button>
-        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Book a 30 min Teams meeting today at ')">
-          <span>➕</span><span>Book a Meeting</span>
-        </button>
-        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Reschedule my meeting at ')">
-          <span>🔄</span><span>Reschedule / Cancel</span>
-        </button>
-        <button class="side-nav-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); ask('Summarize my last meeting')">
-          <span>📄</span><span>Meeting Summaries</span>
-        </button>
-        <button class="side-nav-btn" onclick="switchTab('email-summary', document.querySelectorAll('.nav-tab')[3])">
-          <span>📧</span><span>Email Summary</span>
-        </button>
-      </nav>
+      <div class="try-card">
+        <div class="try-title"><span style="color:#5b5fc7;">✨</span> Try asking me...</div>
+        <div class="try-list">
+          <button class="try-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); ask('What are my meetings today?')">
+            <span class="try-ico">📅</span> What are my meetings today?
+          </button>
+          <button class="try-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Find common free slots today for ')">
+            <span class="try-ico">👥</span> Find common free slots
+          </button>
+          <button class="try-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Book a 30 min Teams meeting today at ')">
+            <span class="try-ico">➕</span> Schedule a Teams meeting
+          </button>
+          <button class="try-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); ask('What are my meetings tomorrow?')">
+            <span class="try-ico">🕒</span> Check tomorrow's meetings
+          </button>
+          <button class="try-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); prefillPrompt('Reschedule my meeting at ')">
+            <span class="try-ico">🔄</span> Reschedule a meeting
+          </button>
+        </div>
+      </div>
     </aside>
 
     <!-- Right Main Content -->
