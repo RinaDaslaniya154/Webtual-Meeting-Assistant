@@ -151,17 +151,18 @@ class MeetingBrain {
           },
           {
             name: 'reschedule_meeting',
-            description: 'Move or reschedule an existing meeting to a new date and/or time.',
+            description: 'Move or reschedule one existing meeting OR all meetings on a date (set moveAll=true when user says "all meetings move to tomorrow") to a new date and/or time.',
             parameters: {
               type: 'OBJECT',
               properties: {
-                subjectOrTime: { type: 'STRING', description: 'Existing meeting subject OR time like "3 PM" or "03:00 pm"' },
+                subjectOrTime: { type: 'STRING', description: 'Existing meeting subject, time like "3 PM", or "all" when moveAll is true' },
+                moveAll: { type: 'BOOLEAN', description: 'Set true when user asks to move ALL meetings from fromDate to newDate' },
                 fromDate: { type: 'STRING', description: 'Original date like "today", "tomorrow", or "YYYY-MM-DD"' },
                 newDate: { type: 'STRING', description: 'New target date like "today", "tomorrow", or "YYYY-MM-DD"' },
-                newStartTime24: { type: 'STRING', description: 'New start time in 24-hour HH:MM IST format (e.g. "16:00" for 4 PM)' },
+                newStartTime24: { type: 'STRING', description: 'New start time in 24-hour HH:MM IST format (optional when moveAll=true, keeps each meeting original time)' },
                 durationMinutes: { type: 'NUMBER', description: 'Optional new duration in minutes' },
               },
-              required: ['subjectOrTime', 'newStartTime24'],
+              required: ['newDate'],
             },
           },
           {
@@ -357,6 +358,48 @@ class MeetingBrain {
       const fromDate = args.fromDate || 'today';
       const sched = await graphService.getUserMeetings(organizerEmail, fromDate);
       const q = String(args.subjectOrTime || '').trim().toLowerCase();
+      const wantsAll = Boolean(args.moveAll) || /^all(\s+meetings?)?$/i.test(q);
+
+      if (wantsAll) {
+        const nowMs = Date.now();
+        let targets = sched.events || [];
+        if (/^today$/i.test(fromDate)) {
+          const upcoming = targets.filter((e) => graphService.parseIstDate(e.end).getTime() > nowMs);
+          if (upcoming.length) targets = upcoming;
+        }
+        if (!targets.length) {
+          return { reply: `🔍 No meetings found on **${sched.date}** to move.` };
+        }
+        const targetDateInput = args.newDate || 'tomorrow';
+        const movedCards = [];
+        const movedLines = [];
+        for (const m of targets) {
+          const sMs = graphService.parseIstDate(m.start).getTime();
+          const eMs = graphService.parseIstDate(m.end).getTime();
+          const origDurMin = Math.max(15, Math.round((eMs - sMs) / 60000) || 30);
+          const durMin = args.durationMinutes || origDurMin;
+          const origIstHHMM = new Date(sMs + 5.5 * 60 * 60 * 1000).toISOString().slice(11, 16);
+          const { dateStr, startIso, endIso } = this._buildIstRange(targetDateInput, args.newStartTime24 || origIstHHMM, durMin);
+          const updated = await graphService.rescheduleMeeting(organizerEmail, m.id, startIso, endIso);
+          const newLabel = `${graphService.formatTimeIst(startIso)} – ${graphService.formatTimeIst(endIso)} (IST)`;
+          movedLines.push(`• **${m.subject}** ➔ ${dateStr}, ${newLabel}`);
+          movedCards.push({
+            id: m.id,
+            subject: m.subject,
+            organizer: m.organizer,
+            organizerEmail: m.organizerEmail,
+            attendeesCount: m.attendeesCount,
+            attendees: m.attendees || [],
+            timeLabel: `${dateStr}, ${newLabel}`,
+            joinUrl: updated.event?.joinUrl || m.joinUrl,
+          });
+        }
+        return {
+          reply: `✅ **All ${movedCards.length} Meetings Rescheduled Successfully!**\n${movedLines.join('\n')}`,
+          cards: movedCards,
+        };
+      }
+
       const normTime = q.replace(/^(\d{1,2})\s*(am|pm)$/i, (_, h, ap) => `${h.padStart(2, '0')}:00 ${ap.toLowerCase()}`);
       const match = sched.events.find(
         (e) =>
@@ -368,9 +411,12 @@ class MeetingBrain {
       if (!match) {
         return { reply: `🔍 No meeting found matching **"${args.subjectOrTime}"** on **${sched.date}**.` };
       }
-      const origDurMin = Math.max(15, Math.round((new Date(match.end) - new Date(match.start)) / 60000) || 30);
+      const sMs = graphService.parseIstDate(match.start).getTime();
+      const eMs = graphService.parseIstDate(match.end).getTime();
+      const origDurMin = Math.max(15, Math.round((eMs - sMs) / 60000) || 30);
       const durMin = args.durationMinutes || origDurMin;
-      const { dateStr, startIso, endIso } = this._buildIstRange(args.newDate || fromDate, args.newStartTime24, durMin);
+      const origIstHHMM = new Date(sMs + 5.5 * 60 * 60 * 1000).toISOString().slice(11, 16);
+      const { dateStr, startIso, endIso } = this._buildIstRange(args.newDate || fromDate, args.newStartTime24 || origIstHHMM, durMin);
       const updated = await graphService.rescheduleMeeting(organizerEmail, match.id, startIso, endIso);
       const newLabel = `${graphService.formatTimeIst(startIso)} – ${graphService.formatTimeIst(endIso)} (IST)`;
       return {
