@@ -2046,30 +2046,36 @@
               <button type="button" class="glance-link" onclick="openStatsModal()">View Details →</button>
             </div>
             <div class="glance-stats">
-              <div class="glance-stat-box" style="background:linear-gradient(145deg,#f5f3ff 0%,#eef2ff 100%); border-color:#ddd6fe; padding:12px 6px; min-height:76px;" onclick="openStatsModal()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:2px;">
-                  <rect x="3" y="4" width="18" height="18" rx="3"></rect>
-                  <line x1="16" y1="2" x2="16" y2="6"></line>
-                  <line x1="8" y1="2" x2="8" y2="6"></line>
-                  <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <div class="glance-stat-num" id="statsWeekCount" style="color:#1e1b4b;">—</div>
+              <div class="glance-stat-box stat-indigo" onclick="openStatsModal()" title="View weekly meeting breakdown">
+                <div class="glance-stat-top">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                  <span class="glance-stat-num" id="statsWeekCount">—</span>
+                </div>
                 <div class="glance-stat-lbl">This Week</div>
               </div>
-              <div class="glance-stat-box" style="background:linear-gradient(145deg,#f5f3ff 0%,#eef2ff 100%); border-color:#ddd6fe; padding:12px 6px; min-height:76px;" onclick="openStatsModal()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:2px;">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <polyline points="12 7 12 12 15.5 14"></polyline>
-                </svg>
-                <div class="glance-stat-num" id="statsWeekHours" style="color:#1e1b4b;">—</div>
+              <div class="glance-stat-box stat-emerald" onclick="openStatsModal()" title="View weekly meeting hours">
+                <div class="glance-stat-top">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                  </svg>
+                  <span class="glance-stat-num" id="statsWeekHours">—</span>
+                </div>
                 <div class="glance-stat-lbl">Total Hours</div>
               </div>
-              <div class="glance-stat-box" style="background:linear-gradient(145deg,#f5f3ff 0%,#eef2ff 100%); border-color:#ddd6fe; padding:12px 6px; min-height:76px;" onclick="openStatsModal()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:2px;">
-                  <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-                  <polyline points="17 6 23 6 23 12"></polyline>
-                </svg>
-                <div class="glance-stat-num" id="statsWeekDelta" style="color:#1e1b4b;">—</div>
+              <div class="glance-stat-box stat-rose" style="background:linear-gradient(145deg,#faf5ff 0%,#f3e8ff 100%); border-color:#e9d5ff;" onclick="openStatsModal()" title="Comparison vs last week">
+                <div class="glance-stat-top">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                    <polyline points="17 6 23 6 23 12"></polyline>
+                  </svg>
+                  <span class="glance-stat-num" id="statsWeekDelta" style="color:#6d28d9;">—</span>
+                </div>
                 <div class="glance-stat-lbl">vs last week</div>
               </div>
             </div>
