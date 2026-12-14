@@ -1831,8 +1831,6 @@
         <option value="AVshah@webtual.com">Avani Shah (Architect)</option>
         <option value="Rina@webtual.com">Rina Patel</option>
       </select>
-      <div class="powered-pill">✨ Powered by AI</div>
-      <div class="mode-pill" id="modePill">Connecting...</div>
       <button class="icon-btn" onclick="location.reload()" title="Refresh">🔄 Refresh</button>
     </div>
   </header>
@@ -2350,8 +2348,8 @@
       try {
         const res = await fetch('/api/status');
         const st = await res.json();
-        document.getElementById('modePill').textContent =
-          st.graphMode === 'live' ? '🟢 Graph Live' : '🟡 Demo Mode';
+        const modeEl = document.getElementById('modePill');
+        if (modeEl) modeEl.textContent = st.graphMode === 'live' ? '🟢 Graph Live' : '🟡 Demo Mode';
 
         if (inTeams) {
           // Inside Microsoft Teams — already authenticated by Teams SSO context
@@ -2373,7 +2371,8 @@
         }
         loadTodayGlance();
       } catch (e) {
-        document.getElementById('modePill').textContent = 'Offline';
+        const modeEl = document.getElementById('modePill');
+        if (modeEl) modeEl.textContent = 'Offline';
       }
     })();
 
