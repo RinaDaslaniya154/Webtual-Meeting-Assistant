@@ -1019,6 +1019,84 @@ class GraphService {
       });
     return { year: y, month: m, events };
   }
+
+  /**
+   * Fetch team birthdays from local birthdays.json merged with Microsoft 365 Graph user profiles (if populated).
+   */
+  async getTeamBirthdays() {
+    const fs = require('fs');
+    const path = require('path');
+    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+    const todayY = nowIst.getUTCFullYear();
+    const todayM = nowIst.getUTCMonth() + 1;
+    const todayD = nowIst.getUTCDate();
+    const todayUtcMs = Date.UTC(todayY, todayM - 1, todayD);
+
+    const byEmail = new Map();
+
+    // 1. Load local birthdays.json (HR-maintained list)
+    try {
+      const filePath = path.join(__dirname, 'birthdays.json');
+      if (fs.existsSync(filePath)) {
+        const list = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            const key = String(item.email || item.name || '').toLowerCase();
+            if (key && /^\d{2}-\d{2}$/.test(String(item.mmdd || ''))) {
+              byEmail.set(key, {
+                name: item.name,
+                email: item.email || '',
+                role: item.role || 'Team Member',
+                mmdd: item.mmdd,
+              });
+            }
+          }
+        }
+      }
+    } catch (_) { }
+
+    // 2. Also check Microsoft 365 Graph /users birthday field if configured
+    if (this.isConfigured) {
+      try {
+        const token = await this.getGraphToken();
+        const url = 'https://graph.microsoft.com/v1.0/users?$select=displayName,mail,userPrincipalName,jobTitle,birthday&$top=50';
+        const res = await axios.get(url, { headers: { Authorization: `Bearer ${token}` }, timeout: 5000 });
+        for (const u of (res.data.value || [])) {
+          if (u.birthday && !String(u.birthday).startsWith('0001-')) {
+            const mmdd = String(u.birthday).slice(5, 10);
+            const email = (u.mail || u.userPrincipalName || '').toLowerCase();
+            if (email && /^\d{2}-\d{2}$/.test(mmdd)) {
+              byEmail.set(email, {
+                name: u.displayName || email,
+                email,
+                role: u.jobTitle || 'Team Member',
+                mmdd,
+              });
+            }
+          }
+        }
+      } catch (_) { }
+    }
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const enriched = [...byEmail.values()].map((b) => {
+      const [mm, dd] = b.mmdd.split('-').map(Number);
+      let targetMs = Date.UTC(todayY, mm - 1, dd);
+      if (targetMs < todayUtcMs) targetMs = Date.UTC(todayY + 1, mm - 1, dd);
+      const daysUntil = Math.round((targetMs - todayUtcMs) / 86400000);
+      return {
+        ...b,
+        daysUntil,
+        dateLabel: `${monthNames[mm - 1]} ${dd}`,
+      };
+    }).sort((a, b) => a.daysUntil - b.daysUntil);
+
+    return {
+      todayBirthdays: enriched.filter((b) => b.daysUntil === 0),
+      upcomingBirthdays: enriched.filter((b) => b.daysUntil > 0).slice(0, 3),
+      nextBirthday: enriched[0] || null,
+    };
+  }
 }
 
 module.exports = new GraphService();

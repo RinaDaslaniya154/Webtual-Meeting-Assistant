@@ -605,11 +605,59 @@
     .upcoming-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      flex: 1;
+      gap: 9px;
+      max-height: 152px;
       overflow-y: auto;
       min-height: 0;
       padding-right: 4px;
+    }
+
+    .birthday-card {
+      background: linear-gradient(135deg, #fff1f5 0%, #f5f3ff 100%);
+      border: 1px solid #fbcfe8;
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 4px 14px rgba(236, 72, 153, 0.08);
+    }
+
+    .birthday-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .birthday-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .birthday-wish-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(99, 102, 241, 0.22);
+    }
+
+    .birthday-wish-btn:hover {
+      opacity: 0.92;
     }
 
     .upcoming-item {
@@ -2013,7 +2061,7 @@
             </div>
           </div>
 
-          <div class="glance-card" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+          <div class="glance-card" style="display:flex; flex-direction:column;">
             <div class="glance-head">
               <div class="glance-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1"
@@ -2032,7 +2080,9 @@
             </div>
           </div>
 
-          <div class="glance-card">
+          <div class="birthday-card" id="birthdayGlanceCard" style="display:none;"></div>
+
+          <div class="glance-card" style="margin-top:auto;">
             <div class="glance-head">
               <div class="glance-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1"
@@ -3326,6 +3376,8 @@
           }
         }
 
+        renderBirthdayGlance(data.birthdays);
+
         const items = data.upcomingMeetings || [];
         const accents = ['#4f46e5', '#22c55e', '#a855f7', '#0ea5e9'];
         const renderRow = (m, idx, isNext) => {
@@ -3418,6 +3470,54 @@
         sendBtn.disabled = false;
         textarea.focus();
       }
+    }
+
+    function renderBirthdayGlance(bdays) {
+      const card = document.getElementById('birthdayGlanceCard');
+      if (!card || !bdays) { if (card) card.style.display = 'none'; return; }
+      const todayList = bdays.todayBirthdays || [];
+      const person = todayList[0] || bdays.nextBirthday;
+      if (!person) { card.style.display = 'none'; return; }
+
+      const isToday = person.daysUntil === 0;
+      const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      const badgeText = isToday ? '🎉 Today' : (person.daysUntil === 1 ? 'Tomorrow' : `${person.dateLabel} · In ${person.daysUntil}d`);
+      const subText = isToday ? `${escHtml(person.role || 'Team')} · Celebrating today 🎉` : `${escHtml(person.role || 'Team')} · ${escHtml(person.dateLabel)}`;
+      const actionHtml = person.email
+        ? `<button type="button" class="birthday-wish-btn" onclick="openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')">✉️ Send Wish</button>`
+        : '';
+
+      card.style.display = 'block';
+      card.innerHTML = `
+        <div class="glance-head" style="margin-bottom:4px;">
+          <div class="glance-title" style="font-size:13px;">
+            <span>🎂</span>
+            <span>${isToday ? "Today's Birthday" : 'Upcoming Birthday'}</span>
+          </div>
+          <span style="font-size:10.5px; font-weight:700; color:#be185d; background:#fce7f3; border:1px solid #fbcfe8; padding:2px 8px; border-radius:999px;">${badgeText}</span>
+        </div>
+        <div class="birthday-row">
+          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+            <div class="birthday-avatar">${escHtml(initials)}</div>
+            <div style="min-width:0;">
+              <div style="font-size:13px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(person.name)}</div>
+              <div style="font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subText}</div>
+            </div>
+          </div>
+          ${actionHtml}
+        </div>`;
+    }
+
+    function openBirthdayWishModal(name, email) {
+      _activeReplyItem = { emailId: '', fromName: name, fromEmail: email, subject: `Happy Birthday, ${name}!` };
+      _activeReplySubject = `🎂 Happy Birthday, ${name}!`;
+      document.getElementById('replyToText').textContent = `${name} <${email}>`;
+      document.getElementById('replySubjectText').textContent = _activeReplySubject;
+      const box = document.getElementById('replyBodyInput');
+      box.disabled = false;
+      box.value = `Hi ${name.split(' ')[0]},\n\nWishing you a very Happy Birthday! 🎉🎂\nMay your year ahead be filled with great health, happiness, and continued success.\n\nWarm regards,\nTeam Webtual`;
+      showReplyStatus('');
+      document.getElementById('emailReplyModal').classList.add('open');
     }
 
     function openEmailReplyModal(idx) {
