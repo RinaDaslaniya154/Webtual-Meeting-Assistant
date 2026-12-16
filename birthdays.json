@@ -1,1 +1,6 @@
-[]
+[
+  { "name": "Urvashi Kamani", "email": "urvashi.kamani@webtual.com", "role": "AI & Automation", "mmdd": "12-16" },
+  { "name": "Purva Shah", "email": "purva@webtual.com", "role": "Development Team", "mmdd": "12-16" },
+  { "name": "Gaurav Vaniya", "email": "gaurav@webtual.com", "role": "Engineering Team", "mmdd": "12-16" },
+  { "name": "Rina Patel", "email": "rina@webtual.com", "role": "Project Team", "mmdd": "01-12" }
+]
