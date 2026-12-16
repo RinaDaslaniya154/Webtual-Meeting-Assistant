@@ -2061,7 +2061,7 @@
             </div>
           </div>
 
-          <div class="glance-card" style="display:flex; flex-direction:column;">
+          <div class="glance-card" id="upcomingMeetingsCard" style="flex:1; display:flex; flex-direction:column; min-height:0;">
             <div class="glance-head">
               <div class="glance-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1"
@@ -3474,10 +3474,24 @@
 
     function renderBirthdayGlance(bdays) {
       const card = document.getElementById('birthdayGlanceCard');
-      if (!card || !bdays) { if (card) card.style.display = 'none'; return; }
+      const upCard = document.getElementById('upcomingMeetingsCard');
+      const upList = document.getElementById('upcomingMeetingsList');
+      if (!card || !bdays) {
+        if (card) card.style.display = 'none';
+        if (upCard) upCard.style.flex = '1';
+        if (upList) upList.style.maxHeight = 'none';
+        return;
+      }
       const todayList = bdays.todayBirthdays || [];
       const person = todayList[0] || bdays.nextBirthday;
-      if (!person) { card.style.display = 'none'; return; }
+      if (!person) {
+        card.style.display = 'none';
+        if (upCard) upCard.style.flex = '1';
+        if (upList) upList.style.maxHeight = 'none';
+        return;
+      }
+      if (upCard) upCard.style.flex = '0 1 auto';
+      if (upList) upList.style.maxHeight = '152px';
 
       const isToday = person.daysUntil === 0;
       const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
