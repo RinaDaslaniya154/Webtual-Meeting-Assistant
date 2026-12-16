@@ -347,24 +347,8 @@ app.get('/api/today-glance', async (req, res) => {
       .sort((a, b) => a.startMs - b.startMs);
 
     const upcoming = mapped.filter((e) => Number.isFinite(e.endMs) && e.endMs > nowMs);
+    const completed = mapped.filter((e) => !Number.isFinite(e.endMs) || e.endMs <= nowMs);
     const followUpsCount = emails.filter((m) => !m.isRead || m.importance === 'high').length;
-
-    let tomorrowMeetings = [];
-    let tomorrowDate = '';
-    if (!upcoming.length) {
-      try {
-        const tmRes = await graphService.getUserMeetings(userEmail, 'tomorrow');
-        tomorrowDate = tmRes.date || '';
-        tomorrowMeetings = (tmRes.events || [])
-          .map((e) => ({
-            ...e,
-            startMs: graphService.parseIstDate(e.start).getTime(),
-            endMs: graphService.parseIstDate(e.end).getTime(),
-          }))
-          .sort((a, b) => a.startMs - b.startMs)
-          .slice(0, 4);
-      } catch (e) { }
-    }
 
     res.json({
       success: true,
@@ -372,8 +356,7 @@ app.get('/api/today-glance', async (req, res) => {
       freeSlotsCount: freeSlots.length,
       followUpsCount,
       upcomingMeetings: upcoming,
-      tomorrowDate,
-      tomorrowMeetings,
+      completedMeetings: completed,
       weeklyStats,
       birthdays,
     });

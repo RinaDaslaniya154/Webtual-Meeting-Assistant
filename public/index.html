@@ -3424,25 +3424,30 @@
 
         renderBirthdayGlance(data.birthdays);
 
-        const items = data.upcomingMeetings || [];
+        const upcoming = data.upcomingMeetings || [];
+        const completed = data.completedMeetings || [];
         const accents = ['#4f46e5', '#22c55e', '#a855f7', '#0ea5e9'];
-        const renderRow = (m, idx, isNext) => {
+        const renderRow = (m, idx, isNext, isCompleted = false) => {
           const names = (m.attendees || []).map((a) => a.name || a.email).filter(Boolean);
           let who = m.organizer || 'Team';
           if (names.length > 1) who = `${names[0]} +${names.length - 1}`;
           else if (names.length === 1) who = names[0];
           const cleanTime = String(m.timeLabel || '').replace(/\s*\(IST\)/i, '');
           const isNow = isNext && m.startMs && Date.now() >= m.startMs;
-          const nextBadge = isNext
-            ? `<span class="upcoming-next-pill"><span style="width:5px;height:5px;border-radius:50%;background:#ffffff;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
-            : '';
-          const joinHtml = m.joinUrl
+          const statusBadge = isCompleted
+            ? `<span style="display:inline-flex;align-items:center;padding:1.5px 6px;border-radius:999px;background:#e2e8f0;color:#475569;font-size:9.5px;font-weight:700;margin-left:6px;">✓ Done</span>`
+            : (isNext
+              ? `<span class="upcoming-next-pill"><span style="width:5px;height:5px;border-radius:50%;background:#ffffff;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
+              : '');
+          const joinHtml = (!isCompleted && m.joinUrl)
             ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer">🎥 Join</a>`
             : '';
+          const borderCol = isCompleted ? '#cbd5e1' : accents[idx % accents.length];
+          const extraStyle = isCompleted ? 'opacity:0.72; background:#f8fafc;' : '';
           return `
-            <div class="upcoming-item${isNext ? ' is-next' : ''}" style="border-left-color:${accents[idx % accents.length]};">
+            <div class="upcoming-item${isNext && !isCompleted ? ' is-next' : ''}" style="border-left-color:${borderCol}; ${extraStyle}">
               <div style="min-width:0; flex:1;">
-                <div class="upcoming-time">${escHtml(cleanTime)}${nextBadge}</div>
+                <div class="upcoming-time">${escHtml(cleanTime)}${statusBadge}</div>
                 <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
                 <div class="upcoming-people">👥 ${escHtml(who)}</div>
               </div>
@@ -3450,28 +3455,31 @@
             </div>`;
         };
 
-        if (!items.length) {
-          const tm = data.tomorrowMeetings || [];
-          const headerBanner = `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:#f8fafc; border:1px dashed #cbd5e1;">
-              <span style="font-size:11.5px; color:#64748b; font-weight:600;">✨ Done for today</span>
-              <button type="button" style="padding:5px 10px; border-radius:8px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer;" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule</button>
+        if (!upcoming.length && !completed.length) {
+          listEl.innerHTML = `
+            <div style="margin:auto 0; text-align:center; padding:14px 8px; color:#64748b; font-size:12px; line-height:1.5;">
+              <div style="font-size:20px; margin-bottom:4px;">✨</div>
+              No meetings scheduled today.<br/>
+              <button type="button" style="margin-top:8px; display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:9px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:11.5px; font-weight:600; cursor:pointer;" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule a Meeting</button>
             </div>`;
-          if (tm.length) {
-            listEl.innerHTML = headerBanner +
-              `<div style="font-size:10.5px; font-weight:700; color:#4f46e5; text-transform:uppercase; letter-spacing:0.4px; margin-top:4px;">Tomorrow (${escHtml(data.tomorrowDate || '')})</div>` +
-              tm.slice(0, 3).map((m, idx) => renderRow(m, idx, false)).join('');
-          } else {
-            listEl.innerHTML = `
-              <div style="margin:auto 0; text-align:center; padding:14px 8px; color:#64748b; font-size:12px; line-height:1.5;">
-                <div style="font-size:20px; margin-bottom:4px;">✨</div>
-                No upcoming meetings left today.<br/>
-                <button type="button" style="margin-top:8px; display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:9px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:11.5px; font-weight:600; cursor:pointer;" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule a Meeting</button>
-              </div>`;
-          }
           return;
         }
-        listEl.innerHTML = items.map((m, idx) => renderRow(m, idx, idx === 0)).join('');
+
+        let html = '';
+        if (upcoming.length) {
+          html += upcoming.map((m, idx) => renderRow(m, idx, idx === 0, false)).join('');
+        } else {
+          html += `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:10px; background:#f8fafc; border:1px dashed #cbd5e1;">
+              <span style="font-size:11.5px; color:#64748b; font-weight:600;">✨ Done for today</span>
+              <button type="button" style="padding:4px 10px; border-radius:8px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer;" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule</button>
+            </div>`;
+        }
+        if (completed.length) {
+          html += `<div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin-top:4px;">Completed Today (${completed.length})</div>`;
+          html += completed.map((m, idx) => renderRow(m, idx, false, true)).join('');
+        }
+        listEl.innerHTML = html;
       } catch (e) {
         listEl.innerHTML = '<div style="font-size:12px; color:#94a3b8;">Could not load schedule.</div>';
       }
