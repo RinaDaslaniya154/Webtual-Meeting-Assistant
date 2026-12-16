@@ -1476,8 +1476,9 @@
     }
 
     .modal-header {
-      background: var(--primary-grad);
-      color: #fff;
+      background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
       padding: 14px 18px;
       display: flex;
       align-items: center;
@@ -1490,14 +1491,19 @@
     }
 
     .modal-close {
-      background: rgba(255, 255, 255, 0.18);
+      background: #e2e8f0;
       border: none;
-      color: #fff;
+      color: #475569;
       width: 26px;
       height: 26px;
       border-radius: 7px;
       font-size: 16px;
       cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: #cbd5e1;
+      color: #0f172a;
     }
 
     .modal-body {
