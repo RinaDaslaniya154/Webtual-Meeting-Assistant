@@ -2803,7 +2803,7 @@
                 <div class="meeting-title">${c.subject}</div>
                 <div class="meeting-meta">🕒 ${c.timeLabel}<br><span class="org-row">${empAvatarHtml(c.organizerEmail, c.organizer)} <strong>${c.organizer || 'Organizer'}</strong> &nbsp;•&nbsp; 👥 ${c.attendeesCount || 1} attendees</span>${cardAttendeesHtml(c.attendees)}</div>
               </div>
-              ${c.joinUrl ? `<a class="btn-primary" href="${c.joinUrl}" target="_blank">Join Teams</a>` : ''}
+              ${c.joinUrl ? `<a class="btn-primary" style="white-space:nowrap; flex-shrink:0;" href="${c.joinUrl}" target="_blank">Join Teams</a>` : ''}
             </div>
           `).join('');
         }
@@ -3527,8 +3527,8 @@
         return;
       }
       const todayList = bdays.todayBirthdays || [];
-      const person = todayList[0] || bdays.nextBirthday;
-      if (!person) {
+      const peopleList = todayList.length ? todayList : (bdays.nextBirthday ? [bdays.nextBirthday] : []);
+      if (!peopleList.length) {
         card.style.display = 'none';
         if (upCard) upCard.style.flex = '1';
         if (upList) upList.style.maxHeight = 'none';
@@ -3537,32 +3537,51 @@
       if (upCard) upCard.style.flex = '0 1 auto';
       if (upList) upList.style.maxHeight = '152px';
 
-      const isToday = person.daysUntil === 0;
-      const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-      const badgeText = isToday ? '🎉 Today' : (person.daysUntil === 1 ? 'Tomorrow' : `${person.dateLabel} · In ${person.daysUntil}d`);
-      const subText = isToday ? `${escHtml(person.role || 'Team')} · Celebrating today 🎉` : `${escHtml(person.role || 'Team')} · ${escHtml(person.dateLabel)}`;
-      const actionHtml = person.email
-        ? `<button type="button" class="birthday-wish-btn" onclick="openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')">✉️ Send Wish</button>`
-        : '';
+      const isToday = peopleList[0].daysUntil === 0;
+      const badgeText = isToday
+        ? '🎉 Today'
+        : (peopleList[0].daysUntil === 1 ? 'Tomorrow' : `${peopleList[0].dateLabel} · In ${peopleList[0].daysUntil}d`);
+      const titleText = isToday
+        ? (peopleList.length > 1 ? `Today's Birthdays (${peopleList.length})` : "Today's Birthday")
+        : 'Upcoming Birthday';
+      const avGrads = [
+        'linear-gradient(135deg,#ec4899,#8b5cf6)',
+        'linear-gradient(135deg,#6366f1,#0ea5e9)',
+        'linear-gradient(135deg,#10b981,#0d9488)',
+      ];
+
+      const rowsHtml = peopleList.map((person, idx) => {
+        const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+        const subText = person.daysUntil === 0
+          ? `${escHtml(person.role || 'Team')} · Celebrating today 🎉`
+          : `${escHtml(person.role || 'Team')} · ${escHtml(person.dateLabel)}`;
+        const actionHtml = person.email
+          ? `<button type="button" class="birthday-wish-btn" onclick="openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')">✉️ Send Wish</button>`
+          : '';
+        return `
+          <div class="birthday-row" style="${idx === 0 ? 'margin-top:4px;' : 'margin-top:0;'}">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <div class="birthday-avatar" style="background:${avGrads[idx % avGrads.length]};">${escHtml(initials)}</div>
+              <div style="min-width:0;">
+                <div style="font-size:12.5px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(person.name)}</div>
+                <div style="font-size:10.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subText}</div>
+              </div>
+            </div>
+            ${actionHtml}
+          </div>`;
+      }).join('');
 
       card.style.display = 'block';
       card.innerHTML = `
         <div class="glance-head" style="margin-bottom:4px;">
           <div class="glance-title" style="font-size:13px;">
             <span>🎂</span>
-            <span>${isToday ? "Today's Birthday" : 'Upcoming Birthday'}</span>
+            <span>${titleText}</span>
           </div>
           <span style="font-size:10.5px; font-weight:700; color:#be185d; background:#fce7f3; border:1px solid #fbcfe8; padding:2px 8px; border-radius:999px;">${badgeText}</span>
         </div>
-        <div class="birthday-row">
-          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-            <div class="birthday-avatar">${escHtml(initials)}</div>
-            <div style="min-width:0;">
-              <div style="font-size:13px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(person.name)}</div>
-              <div style="font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subText}</div>
-            </div>
-          </div>
-          ${actionHtml}
+        <div style="display:flex; flex-direction:column; gap:8px; max-height:98px; overflow-y:auto; padding-right:2px;">
+          ${rowsHtml}
         </div>`;
     }
 
