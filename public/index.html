@@ -1886,6 +1886,16 @@
         <option value="AVshah@webtual.com">Avani Shah (Architect)</option>
         <option value="Rina@webtual.com">Rina Patel</option>
       </select>
+      <div style="position:relative; display:inline-flex; align-items:center;" id="birthdayMenuWrap">
+        <button type="button" id="topBirthdayBtn" onclick="toggleBirthdayDropdown(event)"
+          style="display:none; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,0.04);"
+          title="Team Birthdays">
+          <span>🎂 Birthday</span>
+          <span id="topBirthdayCount" style="background:#4f46e5; color:#ffffff; font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px;">0</span>
+        </button>
+        <div id="birthdayDropdown"
+          style="display:none; position:absolute; right:0; top:calc(100% + 8px); width:310px; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; box-shadow:0 16px 36px rgba(15,23,42,0.12); padding:10px 14px; z-index:900;"></div>
+      </div>
       <div id="topUserAvatar" style="display:none; width:32px; height:32px; border-radius:50%; overflow:hidden; border:2px solid #c7d2fe; background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; font-size:11.5px; font-weight:700; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(79,70,229,0.18);" title=""></div>
       <button class="icon-btn" onclick="location.reload()" title="Refresh">🔄 Refresh</button>
     </div>
@@ -2022,8 +2032,6 @@
                 </svg>
                 <span>Today at a Glance</span>
               </div>
-              <button type="button" id="birthdayPillBtn" onclick="openBirthdayModal()"
-                style="display:none; font-size:10.5px; font-weight:700; color:#be185d; background:#fce7f3; border:1px solid #fbcfe8; padding:2px 8px; border-radius:999px; cursor:pointer;"></button>
             </div>
             <div class="glance-stats">
               <div class="glance-stat-box stat-indigo" onclick="ask('What are my meetings today?')"
@@ -2264,20 +2272,6 @@
         </div>
         <button class="btn-primary" onclick="closeStatsModal()"
           style="padding:8px 20px; border-radius:9px;">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Team Birthdays Modal -->
-  <div class="modal-backdrop" id="birthdayModal" onclick="if(event.target===this) closeBirthdayModal()">
-    <div class="modal-card" style="max-width:460px;">
-      <div class="modal-header">
-        <div class="modal-title">🎂 Team Birthdays</div>
-        <button class="modal-close" onclick="closeBirthdayModal()" title="Close">&times;</button>
-      </div>
-      <div class="modal-body" id="birthdayModalBody" style="max-height:360px; overflow-y:auto;"></div>
-      <div class="modal-footer">
-        <button class="btn-primary" onclick="closeBirthdayModal()" style="padding:8px 20px; border-radius:9px;">Close</button>
       </div>
     </div>
   </div>
@@ -3542,75 +3536,71 @@
 
     function renderBirthdayGlance(bdays) {
       _birthdaysData = bdays;
-      const pill = document.getElementById('birthdayPillBtn');
+      const btn = document.getElementById('topBirthdayBtn');
+      const countEl = document.getElementById('topBirthdayCount');
+      const dd = document.getElementById('birthdayDropdown');
       const upCard = document.getElementById('upcomingMeetingsCard');
       const upList = document.getElementById('upcomingMeetingsList');
       if (upCard) upCard.style.flex = '1';
       if (upList) upList.style.maxHeight = 'none';
-      if (!pill || !bdays) { if (pill) pill.style.display = 'none'; return; }
+      if (!btn || !bdays) { if (btn) btn.style.display = 'none'; return; }
 
       const todayList = bdays.todayBirthdays || [];
       const upcomingList = bdays.upcomingBirthdays || [];
       if (!todayList.length && !upcomingList.length) {
-        pill.style.display = 'none';
+        btn.style.display = 'none';
         return;
       }
-      pill.style.display = 'inline-block';
-      pill.textContent = todayList.length
-        ? `🎂 ${todayList.length} Birthday${todayList.length > 1 ? 's' : ''}`
-        : `🎂 Upcoming`;
-    }
 
-    function openBirthdayModal() {
-      const modal = document.getElementById('birthdayModal');
-      const body = document.getElementById('birthdayModalBody');
-      if (!modal || !body) return;
-      const todayList = (_birthdaysData && _birthdaysData.todayBirthdays) || [];
-      const upcomingList = (_birthdaysData && _birthdaysData.upcomingBirthdays) || [];
-      const avGrads = [
-        'linear-gradient(135deg,#ec4899,#8b5cf6)',
-        'linear-gradient(135deg,#6366f1,#0ea5e9)',
-        'linear-gradient(135deg,#10b981,#0d9488)',
-      ];
-      const renderBdaySection = (title, list, isToday) => {
-        if (!list.length) return '';
-        return `
-          <div style="font-size:11px; font-weight:700; color:${isToday ? '#be185d' : '#4f46e5'}; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px;">${title}</div>
-          <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
-            ${list.map((person, idx) => {
+      btn.style.display = 'inline-flex';
+      if (countEl) {
+        countEl.textContent = todayList.length ? String(todayList.length) : String(upcomingList.length);
+      }
+
+      if (dd) {
+        const renderSection = (title, list, isToday) => {
+          if (!list.length) return '';
+          return `
+            <div style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin:6px 0 4px;">${title}</div>
+            ${list.map((person) => {
               const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-              const subText = isToday
-                ? `${escHtml(person.role || 'Team')} · Celebrating today 🎉`
-                : `${escHtml(person.role || 'Team')} · ${escHtml(person.dateLabel)} (In ${person.daysUntil}d)`;
-              const btn = person.email
-                ? `<button type="button" class="birthday-wish-btn" onclick="closeBirthdayModal(); openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')">✉️ Send Wish</button>`
+              const sub = isToday ? 'Today 🎉' : `${escHtml(person.dateLabel)} (In ${person.daysUntil}d)`;
+              const wishBtn = person.email
+                ? `<button type="button" onclick="closeBirthdayDropdown(); openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')" style="padding:5px 11px; border-radius:8px; border:none; background:#4f46e5; color:#fff; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap;">Wish</button>`
                 : '';
               return `
-                <div class="birthday-card" style="padding:10px 12px;">
-                  <div class="birthday-row" style="margin-top:0;">
-                    <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-                      <div class="birthday-avatar" style="background:${avGrads[idx % avGrads.length]};">${escHtml(initials)}</div>
-                      <div style="min-width:0;">
-                        <div style="font-size:13px; font-weight:700; color:#0f172a;">${escHtml(person.name)}</div>
-                        <div style="font-size:11px; color:#64748b;">${subText}</div>
-                      </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                  <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                    <div style="width:28px; height:28px; border-radius:50%; background:#eef2ff; color:#4338ca; font-size:10.5px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${escHtml(initials)}</div>
+                    <div style="min-width:0;">
+                      <div style="font-size:12.5px; font-weight:600; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(person.name)}</div>
+                      <div style="font-size:10.5px; color:#64748b;">${sub}</div>
                     </div>
-                    ${btn}
                   </div>
+                  ${wishBtn}
                 </div>`;
-            }).join('')}
-          </div>`;
-      };
-      body.innerHTML = renderBdaySection("🎉 Today's Birthdays", todayList, true)
-        + renderBdaySection('📅 Upcoming Birthdays', upcomingList, false)
-        || '<div style="text-align:center; color:#64748b; font-size:13px;">No birthdays found.</div>';
-      modal.classList.add('open');
+            }).join('')}`;
+        };
+        dd.innerHTML = renderSection("Today's Birthdays", todayList, true) + renderSection('Upcoming Birthdays', upcomingList, false);
+      }
     }
 
-    function closeBirthdayModal() {
-      const m = document.getElementById('birthdayModal');
-      if (m) m.classList.remove('open');
+    function toggleBirthdayDropdown(e) {
+      if (e) e.stopPropagation();
+      const dd = document.getElementById('birthdayDropdown');
+      if (!dd) return;
+      dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
     }
+
+    function closeBirthdayDropdown() {
+      const dd = document.getElementById('birthdayDropdown');
+      if (dd) dd.style.display = 'none';
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('birthdayMenuWrap');
+      if (wrap && !wrap.contains(e.target)) closeBirthdayDropdown();
+    });
 
     function openBirthdayWishModal(name, email) {
       _activeReplyItem = { emailId: '', fromName: name, fromEmail: email, subject: `Happy Birthday, ${name}!` };
