@@ -2022,6 +2022,8 @@
                 </svg>
                 <span>Today at a Glance</span>
               </div>
+              <button type="button" id="birthdayPillBtn" onclick="openBirthdayModal()"
+                style="display:none; font-size:10.5px; font-weight:700; color:#be185d; background:#fce7f3; border:1px solid #fbcfe8; padding:2px 8px; border-radius:999px; cursor:pointer;"></button>
             </div>
             <div class="glance-stats">
               <div class="glance-stat-box stat-indigo" onclick="ask('What are my meetings today?')"
@@ -2080,12 +2082,10 @@
               </div>
               <button type="button" class="glance-link" onclick="openCalendarModal()">View Calendar →</button>
             </div>
-            <div class="upcoming-list" id="upcomingMeetingsList">
+            <div class="upcoming-list" id="upcomingMeetingsList" style="flex:1; max-height:none;">
               <div style="font-size:12px; color:#64748b; padding:8px 0;">Loading today's schedule...</div>
             </div>
           </div>
-
-          <div class="birthday-card" id="birthdayGlanceCard" style="display:none;"></div>
 
           <div class="glance-card" style="margin-top:auto;">
             <div class="glance-head">
@@ -2264,6 +2264,20 @@
         </div>
         <button class="btn-primary" onclick="closeStatsModal()"
           style="padding:8px 20px; border-radius:9px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Team Birthdays Modal -->
+  <div class="modal-backdrop" id="birthdayModal" onclick="if(event.target===this) closeBirthdayModal()">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <div class="modal-title">🎂 Team Birthdays</div>
+        <button class="modal-close" onclick="closeBirthdayModal()" title="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="birthdayModalBody" style="max-height:360px; overflow-y:auto;"></div>
+      <div class="modal-footer">
+        <button class="btn-primary" onclick="closeBirthdayModal()" style="padding:8px 20px; border-radius:9px;">Close</button>
       </div>
     </div>
   </div>
@@ -3516,73 +3530,78 @@
       }
     }
 
+    let _birthdaysData = null;
+
     function renderBirthdayGlance(bdays) {
-      const card = document.getElementById('birthdayGlanceCard');
+      _birthdaysData = bdays;
+      const pill = document.getElementById('birthdayPillBtn');
       const upCard = document.getElementById('upcomingMeetingsCard');
       const upList = document.getElementById('upcomingMeetingsList');
-      if (!card || !bdays) {
-        if (card) card.style.display = 'none';
-        if (upCard) upCard.style.flex = '1';
-        if (upList) upList.style.maxHeight = 'none';
-        return;
-      }
-      const todayList = bdays.todayBirthdays || [];
-      const peopleList = todayList.length ? todayList : (bdays.nextBirthday ? [bdays.nextBirthday] : []);
-      if (!peopleList.length) {
-        card.style.display = 'none';
-        if (upCard) upCard.style.flex = '1';
-        if (upList) upList.style.maxHeight = 'none';
-        return;
-      }
-      if (upCard) upCard.style.flex = '0 1 auto';
-      if (upList) upList.style.maxHeight = '152px';
+      if (upCard) upCard.style.flex = '1';
+      if (upList) upList.style.maxHeight = 'none';
+      if (!pill || !bdays) { if (pill) pill.style.display = 'none'; return; }
 
-      const isToday = peopleList[0].daysUntil === 0;
-      const badgeText = isToday
-        ? '🎉 Today'
-        : (peopleList[0].daysUntil === 1 ? 'Tomorrow' : `${peopleList[0].dateLabel} · In ${peopleList[0].daysUntil}d`);
-      const titleText = isToday
-        ? (peopleList.length > 1 ? `Today's Birthdays (${peopleList.length})` : "Today's Birthday")
-        : 'Upcoming Birthday';
+      const todayList = bdays.todayBirthdays || [];
+      const upcomingList = bdays.upcomingBirthdays || [];
+      if (!todayList.length && !upcomingList.length) {
+        pill.style.display = 'none';
+        return;
+      }
+      pill.style.display = 'inline-block';
+      pill.textContent = todayList.length
+        ? `🎂 ${todayList.length} Birthday${todayList.length > 1 ? 's' : ''}`
+        : `🎂 Upcoming`;
+    }
+
+    function openBirthdayModal() {
+      const modal = document.getElementById('birthdayModal');
+      const body = document.getElementById('birthdayModalBody');
+      if (!modal || !body) return;
+      const todayList = (_birthdaysData && _birthdaysData.todayBirthdays) || [];
+      const upcomingList = (_birthdaysData && _birthdaysData.upcomingBirthdays) || [];
       const avGrads = [
         'linear-gradient(135deg,#ec4899,#8b5cf6)',
         'linear-gradient(135deg,#6366f1,#0ea5e9)',
         'linear-gradient(135deg,#10b981,#0d9488)',
       ];
-
-      const rowsHtml = peopleList.map((person, idx) => {
-        const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-        const subText = person.daysUntil === 0
-          ? `${escHtml(person.role || 'Team')} · Celebrating today 🎉`
-          : `${escHtml(person.role || 'Team')} · ${escHtml(person.dateLabel)}`;
-        const actionHtml = person.email
-          ? `<button type="button" class="birthday-wish-btn" onclick="openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')">✉️ Send Wish</button>`
-          : '';
+      const renderBdaySection = (title, list, isToday) => {
+        if (!list.length) return '';
         return `
-          <div class="birthday-row" style="${idx === 0 ? 'margin-top:4px;' : 'margin-top:0;'}">
-            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <div class="birthday-avatar" style="background:${avGrads[idx % avGrads.length]};">${escHtml(initials)}</div>
-              <div style="min-width:0;">
-                <div style="font-size:12.5px; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escHtml(person.name)}</div>
-                <div style="font-size:10.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${subText}</div>
-              </div>
-            </div>
-            ${actionHtml}
+          <div style="font-size:11px; font-weight:700; color:${isToday ? '#be185d' : '#4f46e5'}; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px;">${title}</div>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+            ${list.map((person, idx) => {
+              const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+              const subText = isToday
+                ? `${escHtml(person.role || 'Team')} · Celebrating today 🎉`
+                : `${escHtml(person.role || 'Team')} · ${escHtml(person.dateLabel)} (In ${person.daysUntil}d)`;
+              const btn = person.email
+                ? `<button type="button" class="birthday-wish-btn" onclick="closeBirthdayModal(); openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')">✉️ Send Wish</button>`
+                : '';
+              return `
+                <div class="birthday-card" style="padding:10px 12px;">
+                  <div class="birthday-row" style="margin-top:0;">
+                    <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                      <div class="birthday-avatar" style="background:${avGrads[idx % avGrads.length]};">${escHtml(initials)}</div>
+                      <div style="min-width:0;">
+                        <div style="font-size:13px; font-weight:700; color:#0f172a;">${escHtml(person.name)}</div>
+                        <div style="font-size:11px; color:#64748b;">${subText}</div>
+                      </div>
+                    </div>
+                    ${btn}
+                  </div>
+                </div>`;
+            }).join('')}
           </div>`;
-      }).join('');
+      };
+      body.innerHTML = renderBdaySection("🎉 Today's Birthdays", todayList, true)
+        + renderBdaySection('📅 Upcoming Birthdays', upcomingList, false)
+        || '<div style="text-align:center; color:#64748b; font-size:13px;">No birthdays found.</div>';
+      modal.classList.add('open');
+    }
 
-      card.style.display = 'block';
-      card.innerHTML = `
-        <div class="glance-head" style="margin-bottom:4px;">
-          <div class="glance-title" style="font-size:13px;">
-            <span>🎂</span>
-            <span>${titleText}</span>
-          </div>
-          <span style="font-size:10.5px; font-weight:700; color:#be185d; background:#fce7f3; border:1px solid #fbcfe8; padding:2px 8px; border-radius:999px;">${badgeText}</span>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:8px; max-height:98px; overflow-y:auto; padding-right:2px;">
-          ${rowsHtml}
-        </div>`;
+    function closeBirthdayModal() {
+      const m = document.getElementById('birthdayModal');
+      if (m) m.classList.remove('open');
     }
 
     function openBirthdayWishModal(name, email) {
