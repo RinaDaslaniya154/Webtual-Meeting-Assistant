@@ -1021,20 +1021,47 @@ class GraphService {
   }
 
   /**
-   * Fetch team birthdays from local birthdays.json merged with Microsoft 365 Graph user profiles (if populated).
+   * Fetch team birthdays from user's Microsoft 365 Outlook "Birthdays" calendar and optional HR birthdays.json.
+   * Note: Microsoft Graph Application tokens do not expose user.birthday on /users, so Outlook Birthdays calendar + HR list are used.
    */
-  async getTeamBirthdays() {
+  async getTeamBirthdays(userEmail) {
     const fs = require('fs');
     const path = require('path');
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
     const nowIst = new Date(Date.now() + IST_OFFSET_MS);
     const todayY = nowIst.getUTCFullYear();
     const todayM = nowIst.getUTCMonth() + 1;
     const todayD = nowIst.getUTCDate();
     const todayUtcMs = Date.UTC(todayY, todayM - 1, todayD);
 
-    const byEmail = new Map();
+    const byKey = new Map();
 
-    // 1. Load local birthdays.json (HR-maintained list)
+    // 1. Check Microsoft 365 Outlook "Birthdays" calendar (live Graph API)
+    if (this.isConfigured) {
+      try {
+        const token = await this.getGraphToken();
+        const headers = { Authorization: `Bearer ${token}` };
+        const calRes = await axios.get(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendars`, { headers, timeout: 5000 });
+        const bCal = (calRes.data.value || []).find((c) => /birthday/i.test(c.name));
+        if (bCal) {
+          const evRes = await axios.get(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendars/${encodeURIComponent(bCal.id)}/events?$top=50`, { headers, timeout: 5000 });
+          for (const ev of (evRes.data.value || [])) {
+            const mmdd = String(ev.start?.dateTime || '').slice(5, 10);
+            const rawName = String(ev.subject || '').replace(/'s birthday/i, '').trim();
+            if (rawName && /^\d{2}-\d{2}$/.test(mmdd)) {
+              byKey.set(rawName.toLowerCase(), {
+                name: rawName,
+                email: '',
+                role: 'Microsoft 365',
+                mmdd,
+              });
+            }
+          }
+        }
+      } catch (_) { }
+    }
+
+    // 2. Also load optional local birthdays.json (if HR populates real entries)
     try {
       const filePath = path.join(__dirname, 'birthdays.json');
       if (fs.existsSync(filePath)) {
@@ -1043,7 +1070,7 @@ class GraphService {
           for (const item of list) {
             const key = String(item.email || item.name || '').toLowerCase();
             if (key && /^\d{2}-\d{2}$/.test(String(item.mmdd || ''))) {
-              byEmail.set(key, {
+              byKey.set(key, {
                 name: item.name,
                 email: item.email || '',
                 role: item.role || 'Team Member',
@@ -1055,31 +1082,8 @@ class GraphService {
       }
     } catch (_) { }
 
-    // 2. Also check Microsoft 365 Graph /users birthday field if configured
-    if (this.isConfigured) {
-      try {
-        const token = await this.getGraphToken();
-        const url = 'https://graph.microsoft.com/v1.0/users?$select=displayName,mail,userPrincipalName,jobTitle,birthday&$top=50';
-        const res = await axios.get(url, { headers: { Authorization: `Bearer ${token}` }, timeout: 5000 });
-        for (const u of (res.data.value || [])) {
-          if (u.birthday && !String(u.birthday).startsWith('0001-')) {
-            const mmdd = String(u.birthday).slice(5, 10);
-            const email = (u.mail || u.userPrincipalName || '').toLowerCase();
-            if (email && /^\d{2}-\d{2}$/.test(mmdd)) {
-              byEmail.set(email, {
-                name: u.displayName || email,
-                email,
-                role: u.jobTitle || 'Team Member',
-                mmdd,
-              });
-            }
-          }
-        }
-      } catch (_) { }
-    }
-
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const enriched = [...byEmail.values()].map((b) => {
+    const enriched = [...byKey.values()].map((b) => {
       const [mm, dd] = b.mmdd.split('-').map(Number);
       let targetMs = Date.UTC(todayY, mm - 1, dd);
       if (targetMs < todayUtcMs) targetMs = Date.UTC(todayY + 1, mm - 1, dd);

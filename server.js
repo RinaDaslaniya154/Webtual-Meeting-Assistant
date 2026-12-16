@@ -329,7 +329,7 @@ app.get('/api/today-glance', async (req, res) => {
       graphService.findCommonFreeSlots([userEmail], 'today', 30, userEmail, false),
       graphService.getRecentEmails(userEmail, 15),
       graphService.getWeeklyMeetingStats(userEmail),
-      graphService.getTeamBirthdays(),
+      graphService.getTeamBirthdays(userEmail),
     ]);
 
     const events = schedRes.status === 'fulfilled' ? (schedRes.value.events || []) : [];
