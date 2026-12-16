@@ -2135,11 +2135,12 @@
                     <polyline points="17 6 23 6 23 12"></polyline>
                   </svg>
                   <span class="glance-stat-num" id="statsWeekDelta"
-                    style="white-space:nowrap; font-size:16.5px;">—</span>
+                    style="white-space:nowrap; font-size:16px;">—</span>
                 </div>
                 <div class="glance-stat-lbl">vs last week</div>
               </div>
             </div>
+            <div id="statsMiniBars" style="margin-top:10px; padding-top:9px; border-top:1px solid #eef2f7; display:none;"></div>
           </div>
         </aside>
       </section>
@@ -3387,6 +3388,24 @@
           if (wd) {
             wd.textContent = data.weeklyStats.deltaLabel || '0%';
           }
+          const miniEl = document.getElementById('statsMiniBars');
+          const days = data.weeklyStats.dailyBreakdown || [];
+          if (miniEl && days.length) {
+            const maxC = Math.max(1, ...days.map((d) => d.count || 0));
+            miniEl.style.display = 'block';
+            miniEl.innerHTML = `
+              <div style="display:grid; grid-template-columns:repeat(${days.length},1fr); gap:6px; align-items:end; height:42px;">
+                ${days.map((d) => {
+                  const pct = Math.max(10, Math.round(((d.count || 0) / maxC) * 100));
+                  const barBg = d.count ? 'linear-gradient(180deg,#4f46e5,#818cf8)' : '#e2e8f0';
+                  return `
+                    <div style="display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end;" title="${escHtml(d.dayLabel)}: ${d.count} mtg">
+                      <div style="width:100%; max-width:18px; height:${Math.round(pct * 0.28)}px; border-radius:4px 4px 2px 2px; background:${barBg};"></div>
+                      <span style="font-size:9.5px; font-weight:600; color:#64748b; line-height:1;">${escHtml(d.dayLabel)}</span>
+                    </div>`;
+                }).join('')}
+              </div>`;
+          }
         }
 
         renderBirthdayGlance(data.birthdays);
@@ -3418,12 +3437,24 @@
         };
 
         if (!items.length) {
-          listEl.innerHTML = `
-            <div style="margin:auto 0; text-align:center; padding:16px 8px; color:#64748b; font-size:12.5px; line-height:1.5;">
-              <div style="font-size:22px; margin-bottom:4px;">✨</div>
-              No upcoming meetings left today.<br/>
-              <button type="button" style="margin-top:10px; display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:9px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(79,70,229,0.25);" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule a Meeting</button>
+          const tm = data.tomorrowMeetings || [];
+          const headerBanner = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:#f8fafc; border:1px dashed #cbd5e1;">
+              <span style="font-size:11.5px; color:#64748b; font-weight:600;">✨ Done for today</span>
+              <button type="button" style="padding:5px 10px; border-radius:8px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer;" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule</button>
             </div>`;
+          if (tm.length) {
+            listEl.innerHTML = headerBanner +
+              `<div style="font-size:10.5px; font-weight:700; color:#4f46e5; text-transform:uppercase; letter-spacing:0.4px; margin-top:4px;">Tomorrow (${escHtml(data.tomorrowDate || '')})</div>` +
+              tm.slice(0, 3).map((m, idx) => renderRow(m, idx, false)).join('');
+          } else {
+            listEl.innerHTML = `
+              <div style="margin:auto 0; text-align:center; padding:14px 8px; color:#64748b; font-size:12px; line-height:1.5;">
+                <div style="font-size:20px; margin-bottom:4px;">✨</div>
+                No upcoming meetings left today.<br/>
+                <button type="button" style="margin-top:8px; display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:9px; background:#4f46e5; color:#ffffff; border:none; font-family:inherit; font-size:11.5px; font-weight:600; cursor:pointer;" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">➕ Schedule a Meeting</button>
+              </div>`;
+          }
           return;
         }
         listEl.innerHTML = items.map((m, idx) => renderRow(m, idx, idx === 0)).join('');
