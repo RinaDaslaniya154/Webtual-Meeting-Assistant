@@ -474,6 +474,17 @@ class GraphService {
     }
   }
 
+  isActualMeeting(e) {
+    if (!e || e.isCancelled) return false;
+    const subj = String(e.subject || '').trim();
+    if (subj.toLowerCase().startsWith('canceled:')) return false;
+    if (String(e.showAs || '').toLowerCase() === 'oof') return false;
+    const hasNoAttendees = !Array.isArray(e.attendees) || e.attendees.length === 0;
+    const isPersonalBreakOrLeave = /\b(lunch(\s*break)?|tea\s*break|coffee\s*break|break\s*time|out\s*of\s*office|ooo|half[- ]?day|unpaid\s*leave|paid\s*leave|sick\s*leave|casual\s*leave|annual\s*leave|leave)\b/i.test(subj);
+    if (hasNoAttendees && !e.isOnlineMeeting && isPersonalBreakOrLeave) return false;
+    return true;
+  }
+
   async getUserMeetings(userEmail, dateInput = 'today', tz = DEFAULT_TZ) {
     const iana = toIanaZone(tz);
     const tzLabel = this.getTzLabel(iana);
@@ -505,10 +516,10 @@ class GraphService {
       Authorization: `Bearer ${token}`,
       Prefer: 'outlook.timezone="UTC"',
     };
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled&$orderby=start/dateTime&$top=25`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled,showAs&$orderby=start/dateTime&$top=25`;
     const res = await axios.get(url, { headers });
     const events = (res.data.value || [])
-      .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
+      .filter((e) => this.isActualMeeting(e))
       .map((e) => {
         const attendeesList = (e.attendees || [])
           .map((a) => ({
@@ -1084,10 +1095,10 @@ class GraphService {
     const fetchRange = async (startStr, endStr) => {
       const startDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(startStr, '00:00:00', iana)).toISOString());
       const endDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(endStr, '23:59:59', iana)).toISOString());
-      const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,isCancelled&$top=50`;
+      const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,attendees,isOnlineMeeting,isCancelled,showAs&$top=50`;
       const res = await axios.get(url, { headers });
       return (res.data.value || [])
-        .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
+        .filter((e) => this.isActualMeeting(e))
         .map((e) => {
           const startIso = e.start?.dateTime ? `${String(e.start.dateTime).replace(/Z$/i, '')}Z` : '';
           const endIso = e.end?.dateTime ? `${String(e.end.dateTime).replace(/Z$/i, '')}Z` : '';
@@ -1144,11 +1155,11 @@ class GraphService {
     };
     const startDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(startStr, '00:00:00', iana)).toISOString());
     const endDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(endStr, '23:59:59', iana)).toISOString());
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,organizer,attendees,onlineMeeting,isCancelled&$orderby=start/dateTime&$top=100`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled,showAs&$orderby=start/dateTime&$top=100`;
     const res = await axios.get(url, { headers });
 
     const events = (res.data.value || [])
-      .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
+      .filter((e) => this.isActualMeeting(e))
       .map((e) => {
         const startIso = e.start?.dateTime ? `${String(e.start.dateTime).replace(/Z$/i, '')}Z` : '';
         const endIso = e.end?.dateTime ? `${String(e.end.dateTime).replace(/Z$/i, '')}Z` : '';
