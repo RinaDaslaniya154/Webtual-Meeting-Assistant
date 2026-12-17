@@ -325,12 +325,21 @@ app.get('/api/today-glance', async (req, res) => {
     const userEmail = req.query.userEmail || graphService.defaultOrganizer;
     const tz = req.query.tz || undefined;
     const nowMs = Date.now();
+    const withRetry = async (fn, retries = 1, delayMs = 350) => {
+      try {
+        return await fn();
+      } catch (err) {
+        if (retries <= 0) throw err;
+        await new Promise((r) => setTimeout(r, delayMs));
+        return withRetry(fn, retries - 1, delayMs * 2);
+      }
+    };
     const [schedRes, freeRes, mailRes, statsRes, bdayRes] = await Promise.allSettled([
-      graphService.getUserMeetings(userEmail, 'today', tz),
-      graphService.findCommonFreeSlots([userEmail], 'today', 30, userEmail, false, tz),
-      graphService.getRecentEmails(userEmail, 15),
-      graphService.getWeeklyMeetingStats(userEmail, tz),
-      graphService.getTeamBirthdays(userEmail),
+      withRetry(() => graphService.getUserMeetings(userEmail, 'today', tz)),
+      withRetry(() => graphService.findCommonFreeSlots([userEmail], 'today', 15, userEmail, false, tz)),
+      withRetry(() => graphService.getRecentEmails(userEmail, 15)),
+      withRetry(() => graphService.getWeeklyMeetingStats(userEmail, tz)),
+      withRetry(() => graphService.getTeamBirthdays(userEmail)),
     ]);
 
     const events = schedRes.status === 'fulfilled' ? (schedRes.value.events || []) : [];

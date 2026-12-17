@@ -2414,7 +2414,7 @@
         if (window.microsoftTeams && microsoftTeams.app) {
           await Promise.race([
             microsoftTeams.app.initialize(),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('Teams init timeout')), 1000)),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Teams init timeout')), 4000)),
           ]);
           const ctx = await microsoftTeams.app.getContext();
           if (ctx && ctx.user && ctx.user.userPrincipalName) {
@@ -2451,6 +2451,11 @@
         }
         updateTopUserAvatar(activeUserEmail, activeUserName);
         loadTodayGlance();
+        if (!window._glanceAutoTimer) {
+          window._glanceAutoTimer = setInterval(() => {
+            if (!document.hidden && activeUserEmail) loadTodayGlance();
+          }, 60000);
+        }
       } catch (e) {
         const modeEl = document.getElementById('modePill');
         if (modeEl) modeEl.textContent = 'Offline';
