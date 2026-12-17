@@ -289,7 +289,7 @@ class MeetingBrain {
         };
       }
       return {
-        reply: `🟢 **Common Free Slots on ${res.date}** for **${names.join(', ')}** *(Click any slot to pick time & book)*:${whSummary ? `\n🕒 *Outlook Working Hours:* ${whSummary}` : ''}`,
+        reply: `🟢 **Common Free Slots on ${res.date}** for **${names.join(', ')}** *(Click any slot to pick time & book)*:`,
         slots: res.freeSlots.map((s) => ({ ...s, attendees: emails, attendeeNames: names, includeMe })),
       };
     }
