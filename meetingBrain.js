@@ -212,7 +212,7 @@ class MeetingBrain {
     };
   }
 
-  async executeTool(fnName, args = {}, organizerEmail) {
+  async executeTool(fnName, args = {}, organizerEmail, tz) {
     if (fnName === 'get_my_team') {
       const team = await graphService.getSubordinates(organizerEmail);
       if (!team.length) {
@@ -224,7 +224,7 @@ class MeetingBrain {
 
     if (fnName === 'get_my_schedule') {
       const dateInput = args.date || 'today';
-      const data = await graphService.getUserMeetings(organizerEmail, dateInput);
+      const data = await graphService.getUserMeetings(organizerEmail, dateInput, tz);
       const label = dateInput.toLowerCase() === 'tomorrow' ? 'Tomorrow' : (dateInput.toLowerCase() === 'today' ? 'Today' : data.date);
       if (!data.events.length) {
         return { reply: `📅 You have **no meetings** scheduled for **${label}** (${data.date}). You are completely free!`, cards: [] };
@@ -248,8 +248,8 @@ class MeetingBrain {
         };
       }
       const [sched, free] = await Promise.all([
-        graphService.getUserMeetings(emp.mail, args.date || 'today'),
-        graphService.findCommonFreeSlots([emp.mail], args.date || 'today', 30, organizerEmail),
+        graphService.getUserMeetings(emp.mail, args.date || 'today', tz),
+        graphService.findCommonFreeSlots([emp.mail], args.date || 'today', 30, organizerEmail, false, tz),
       ]);
       const busyText = sched.events.length
         ? sched.events.map((e) => `• **${e.timeLabel}:** ${e.subject}`).join('\n')
@@ -279,12 +279,17 @@ class MeetingBrain {
         };
       }
       const includeMe = Boolean(args.includeMe);
-      const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 30, organizerEmail, includeMe);
+      const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 30, organizerEmail, includeMe, tz);
+      const whSummary = (res.workingHoursInfo || [])
+        .map((w) => `${w.user.split('@')[0]} (${w.startTime}–${w.endTime} ${w.tzLabel}${w.isWorkingDay ? '' : ', Off-day'})`)
+        .join(', ');
       if (!res.freeSlots.length) {
-        return { reply: `⚠️ No common ${args.durationMinutes || 30}-min free slots found on **${res.date}** for **${names.join(', ')}**.` };
+        return {
+          reply: `⚠️ No common ${args.durationMinutes || 30}-min free slots found on **${res.date}** for **${names.join(', ')}**.${whSummary ? `\n\n🕒 *Outlook Working Hours:* ${whSummary}` : ''}`,
+        };
       }
       return {
-        reply: `🟢 **Common Free Slots on ${res.date}** for **${names.join(', ')}** *(Click any slot to pick time & book)*:`,
+        reply: `🟢 **Common Free Slots on ${res.date}** for **${names.join(', ')}** *(Click any slot to pick time & book)*:${whSummary ? `\n🕒 *Outlook Working Hours:* ${whSummary}` : ''}`,
         slots: res.freeSlots.map((s) => ({ ...s, attendees: emails, attendeeNames: names, includeMe })),
       };
     }
@@ -550,7 +555,7 @@ class MeetingBrain {
     return { reply: 'How can I help you manage your meetings today?' };
   }
 
-  async _tryLocalIntent(userMessage, organizerEmail, forceFallback = false) {
+  async _tryLocalIntent(userMessage, organizerEmail, forceFallback = false, tz) {
     const lower = userMessage.toLowerCase();
     if (/\b(book|schedule\s+a|create|set\s+up|cancel|delete|reschedule)\b/i.test(lower)) {
       return null;
@@ -562,10 +567,10 @@ class MeetingBrain {
     const normDate = dateMatch && /^(tommorow|tomorow|tommoro|tmrw|kale)$/i.test(dateMatch) ? 'tomorrow' : dateMatch;
 
     if (lower.includes('summarize') && lower.includes('last meeting')) {
-      return await this.executeTool('summarize_last_meeting', {}, organizerEmail);
+      return await this.executeTool('summarize_last_meeting', {}, organizerEmail, tz);
     }
     if (lower.includes('team') && lower.includes('hierarchy')) {
-      return await this.executeTool('get_my_team', {}, organizerEmail);
+      return await this.executeTool('get_my_team', {}, organizerEmail, tz);
     }
     if (lower.includes('free')) {
       const m = userMessage.match(/\bfree\s+(?:slots?|times?)?\s*(.*?)\s*\bfor\s+(.+?)(?:\s+(?:today|tomorrow|tommorow|tomorow|tommoro|tmrw|kale|on|after)\b|$)/i);
@@ -576,24 +581,24 @@ class MeetingBrain {
       const includeMe = /\b(me|mine|myself)\b/i.test(rawNames) || /\bwith\s+me\b/i.test(lower);
       const employees = rawNames.split(/,|\band\b|&/i).map((s) => s.trim()).filter((s) => s && !/^(me|mine|myself)$/i.test(s));
       if (!employees.length && includeMe) {
-        return await this.executeTool('find_common_free_slots', { employees: [organizerEmail], date: normDate || 'today', includeMe: false }, organizerEmail);
+        return await this.executeTool('find_common_free_slots', { employees: [organizerEmail], date: normDate || 'today', includeMe: false }, organizerEmail, tz);
       }
       if (employees.length) {
         if (!forceFallback) {
           const resolved = await graphService.resolveEmployeeEmails(employees);
           if (resolved.length < employees.length) return null;
         }
-        return await this.executeTool('find_common_free_slots', { employees, date: normDate || 'today', includeMe }, organizerEmail);
+        return await this.executeTool('find_common_free_slots', { employees, date: normDate || 'today', includeMe }, organizerEmail, tz);
       }
     }
     const checkMatch = userMessage.match(/(?:check|show)\s+([a-z\s.]+?)(?:'s|s)?\s+schedule(?:\s+(.*))?$/i);
     if (checkMatch && !/\bmy\b/i.test(checkMatch[1])) {
       const tail = (checkMatch[2] || '').trim();
       if (tail && !dateMatch) return null;
-      return await this.executeTool('check_employee_schedule', { employeeName: checkMatch[1].trim(), date: normDate || 'today' }, organizerEmail);
+      return await this.executeTool('check_employee_schedule', { employeeName: checkMatch[1].trim(), date: normDate || 'today' }, organizerEmail, tz);
     }
     if (/\bmy\b/.test(lower) && (lower.includes('meeting') || lower.includes('schedule')) && dateMatch) {
-      return await this.executeTool('get_my_schedule', { date: normDate }, organizerEmail);
+      return await this.executeTool('get_my_schedule', { date: normDate }, organizerEmail, tz);
     }
     return null;
   }
@@ -608,7 +613,7 @@ class MeetingBrain {
     // Fast-path for direct schedule / free-slot / hierarchy queries (avoids Gemini 503 wait)
     try {
       onStatus('⏳ Checking Microsoft Teams & Calendars...');
-      const fastResult = await this._tryLocalIntent(userMessage, organizerEmail);
+      const fastResult = await this._tryLocalIntent(userMessage, organizerEmail, false, context.timeZone);
       if (fastResult) {
         history.push({ role: 'user', parts: [{ text: userMessage }] });
         history.push({ role: 'model', parts: [{ text: fastResult.reply }] });
@@ -656,7 +661,7 @@ Rules:
           const tc = msg.tool_calls[0];
           const args = JSON.parse(tc.function?.arguments || '{}');
           try {
-            const toolOut = await this.executeTool(tc.function.name, args, organizerEmail);
+            const toolOut = await this.executeTool(tc.function.name, args, organizerEmail, context.timeZone);
             history.push({ role: 'user', parts: [{ text: userMessage }] });
             history.push({ role: 'model', parts: [{ text: toolOut.reply }] });
             return toolOut;
@@ -706,7 +711,7 @@ Rules:
           if (calls && calls.length > 0) {
             const call = calls[0];
             try {
-              const toolOut = await this.executeTool(call.name, call.args || {}, organizerEmail);
+              const toolOut = await this.executeTool(call.name, call.args || {}, organizerEmail, context.timeZone);
               history.push({ role: 'user', parts: [{ text: userMessage }] });
               history.push({ role: 'model', parts: [{ text: toolOut.reply }] });
               return toolOut;
@@ -736,7 +741,7 @@ Rules:
       }
     }
 
-    const fb = await this._tryLocalIntent(userMessage, organizerEmail, true);
+    const fb = await this._tryLocalIntent(userMessage, organizerEmail, true, context.timeZone);
     if (fb) return fb;
 
     return {

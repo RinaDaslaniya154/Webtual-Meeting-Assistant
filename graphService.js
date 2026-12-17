@@ -3,6 +3,81 @@ const axios = require('axios');
 require('dotenv').config();
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DEFAULT_TZ = process.env.DEFAULT_TIMEZONE || 'Asia/Kolkata';
+
+const WINDOWS_TO_IANA = {
+  'India Standard Time': 'Asia/Kolkata',
+  'Sri Lanka Standard Time': 'Asia/Colombo',
+  'Eastern Standard Time': 'America/New_York',
+  'US Eastern Standard Time': 'America/New_York',
+  'Central Standard Time': 'America/Chicago',
+  'Mountain Standard Time': 'America/Denver',
+  'Pacific Standard Time': 'America/Los_Angeles',
+  'GMT Standard Time': 'Europe/London',
+  'UTC': 'UTC',
+  'W. Europe Standard Time': 'Europe/Berlin',
+  'Romance Standard Time': 'Europe/Paris',
+  'Central European Standard Time': 'Europe/Warsaw',
+  'Arabian Standard Time': 'Asia/Dubai',
+  'Arab Standard Time': 'Asia/Riyadh',
+  'Singapore Standard Time': 'Asia/Singapore',
+  'Tokyo Standard Time': 'Asia/Tokyo',
+  'AUS Eastern Standard Time': 'Australia/Sydney',
+};
+
+function toIanaZone(tzName) {
+  const raw = String(tzName || '').trim();
+  if (!raw) return DEFAULT_TZ;
+  if (WINDOWS_TO_IANA[raw]) return WINDOWS_TO_IANA[raw];
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: raw }).format(new Date());
+    return raw;
+  } catch (_) {
+    return DEFAULT_TZ;
+  }
+}
+
+function getTzOffsetMs(ianaZone, refDate = new Date()) {
+  const tz = toIanaZone(ianaZone);
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(refDate);
+    const val = parts.find((p) => p.type === 'timeZoneName')?.value || 'GMT+5:30';
+    if (val === 'GMT' || val === 'UTC') return 0;
+    const m = val.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
+    if (!m) return IST_OFFSET_MS;
+    const sign = m[1] === '-' ? -1 : 1;
+    const hrs = parseInt(m[2], 10);
+    const mins = parseInt(m[3] || '0', 10);
+    return sign * (hrs * 60 + mins) * 60 * 1000;
+  } catch (_) {
+    return IST_OFFSET_MS;
+  }
+}
+
+function getTzShortLabel(ianaZone, refDate = new Date()) {
+  const tz = toIanaZone(ianaZone);
+  if (tz === 'Asia/Kolkata' || tz === 'Asia/Colombo') return 'IST';
+  if (tz === 'Asia/Dubai') return 'GST';
+  try {
+    const val = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
+      .formatToParts(refDate)
+      .find((p) => p.type === 'timeZoneName')?.value;
+    return val || tz;
+  } catch (_) {
+    return 'IST';
+  }
+}
+
+function zonedDateTimeToUtcMs(dateStr, timeStr, ianaZone) {
+  const tz = toIanaZone(ianaZone);
+  const cleanTime = String(timeStr || '00:00:00').slice(0, 8);
+  const naiveUtcMs = Date.parse(`${dateStr}T${cleanTime}Z`);
+  if (Number.isNaN(naiveUtcMs)) return NaN;
+  const off1 = getTzOffsetMs(tz, new Date(naiveUtcMs));
+  const estMs = naiveUtcMs - off1;
+  const off2 = getTzOffsetMs(tz, new Date(estMs));
+  return naiveUtcMs - off2;
+}
 
 /**
  * Microsoft Graph Calendar & Teams Meeting Service.
@@ -77,33 +152,37 @@ class GraphService {
     ];
   }
 
-  getDateString(offsetDays = 0) {
-    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
-    nowIst.setUTCDate(nowIst.getUTCDate() + offsetDays);
-    return nowIst.toISOString().slice(0, 10);
+  getDateString(offsetDays = 0, tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const offMs = getTzOffsetMs(iana);
+    const localNow = new Date(Date.now() + offMs);
+    localNow.setUTCDate(localNow.getUTCDate() + offsetDays);
+    return localNow.toISOString().slice(0, 10);
   }
 
-  resolveDateInput(dateInput) {
+  resolveDateInput(dateInput, tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const offMs = getTzOffsetMs(iana);
     const raw = (dateInput || '').trim().toLowerCase();
-    if (!raw || raw === 'today' || raw === 'aaje') return this.getDateString(0);
-    if (/^(tomorrow|tommorow|tomorow|tommoro|tmrw|kale)$/.test(raw)) return this.getDateString(1);
-    if (raw === 'day after tomorrow' || raw === 'parmadivse') return this.getDateString(2);
+    if (!raw || raw === 'today' || raw === 'aaje') return this.getDateString(0, iana);
+    if (/^(tomorrow|tommorow|tomorow|tommoro|tmrw|kale)$/.test(raw)) return this.getDateString(1, iana);
+    if (raw === 'day after tomorrow' || raw === 'parmadivse') return this.getDateString(2, iana);
 
     // "after 3 days", "in 3 days", "3 days later", "3 divs pachi"
     const relMatch = raw.match(/(?:after|in)?\s*(\d+)\s*(?:day|days|divs|divas)/i);
     if (relMatch) {
-      return this.getDateString(parseInt(relMatch[1], 10));
+      return this.getDateString(parseInt(relMatch[1], 10), iana);
     }
 
     // Weekday names e.g. "friday", "next monday"
     const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const dayIdx = weekdays.findIndex((w) => raw.includes(w));
     if (dayIdx !== -1) {
-      const nowIst = new Date(Date.now() + IST_OFFSET_MS);
-      const currentDay = nowIst.getUTCDay();
+      const nowLocal = new Date(Date.now() + offMs);
+      const currentDay = nowLocal.getUTCDay();
       let diff = (dayIdx - currentDay + 7) % 7;
       if (diff === 0 || raw.includes('next')) diff = diff === 0 ? 7 : diff;
-      return this.getDateString(diff);
+      return this.getDateString(diff, iana);
     }
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
@@ -121,31 +200,36 @@ class GraphService {
     if (!isNaN(parsed.getTime())) {
       const yr = parsed.getFullYear();
       if (yr < 2020) {
-        parsed.setFullYear(new Date(Date.now() + IST_OFFSET_MS).getUTCFullYear());
+        parsed.setFullYear(new Date(Date.now() + offMs).getUTCFullYear());
       }
-      return new Date(parsed.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+      return new Date(parsed.getTime() + offMs).toISOString().slice(0, 10);
     }
-    return this.getDateString(0);
+    return this.getDateString(0, iana);
   }
 
-  parseIstDate(isoStr) {
+  parseIstDate(isoStr, tz = DEFAULT_TZ) {
     if (isoStr instanceof Date) return isoStr;
     const raw = String(isoStr || '').trim();
     if (!raw) return new Date(NaN);
-    // Graph API with Prefer: outlook.timezone="India Standard Time" returns naive IST strings without Z or +05:30;
-    // append +05:30 so UTC servers (like Azure App Service) don't treat them as UTC and add +05:30 a second time.
     const hasTz = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(raw);
-    return new Date(hasTz ? raw : `${raw}+05:30`);
+    if (hasTz) return new Date(raw);
+    const [dPart, tPart = '00:00:00'] = raw.split('T');
+    return new Date(zonedDateTimeToUtcMs(dPart, tPart, tz));
   }
 
-  formatTimeIst(isoStr) {
-    const d = this.parseIstDate(isoStr);
-    return d.toLocaleTimeString('en-IN', {
-      timeZone: 'Asia/Kolkata',
+  formatTimeIst(isoStr, tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const d = this.parseIstDate(isoStr, iana);
+    return d.toLocaleTimeString('en-US', {
+      timeZone: iana,
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
-    });
+    }).toLowerCase();
+  }
+
+  getTzLabel(tz = DEFAULT_TZ) {
+    return getTzShortLabel(tz);
   }
 
   async getGraphToken() {
@@ -390,11 +474,13 @@ class GraphService {
     }
   }
 
-  async getUserMeetings(userEmail, dateInput = 'today') {
+  async getUserMeetings(userEmail, dateInput = 'today', tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const tzLabel = this.getTzLabel(iana);
     const targetEmail = (userEmail || this.defaultOrganizer).trim();
-    const dateStr = this.resolveDateInput(dateInput);
-    const startDateTime = `${dateStr}T00:00:00+05:30`;
-    const endDateTime = `${dateStr}T23:59:59+05:30`;
+    const dateStr = this.resolveDateInput(dateInput, iana);
+    const startDateTime = new Date(zonedDateTimeToUtcMs(dateStr, '00:00:00', iana)).toISOString();
+    const endDateTime = new Date(zonedDateTimeToUtcMs(dateStr, '23:59:59', iana)).toISOString();
 
     if (!this.isConfigured) {
       const events = this.demoEvents
@@ -408,16 +494,16 @@ class GraphService {
           attendeesCount: e.attendees.length,
           start: e.start,
           end: e.end,
-          timeLabel: `${this.formatTimeIst(e.start)} – ${this.formatTimeIst(e.end)} (IST)`,
+          timeLabel: `${this.formatTimeIst(e.start, iana)} – ${this.formatTimeIst(e.end, iana)} (${tzLabel})`,
           joinUrl: e.joinUrl,
         }));
-      return { date: dateStr, userEmail: targetEmail, events, mode: 'demo' };
+      return { date: dateStr, userEmail: targetEmail, timeZone: iana, events, mode: 'demo' };
     }
 
     const token = await this.getGraphToken();
     const headers = {
       Authorization: `Bearer ${token}`,
-      Prefer: 'outlook.timezone="India Standard Time"',
+      Prefer: 'outlook.timezone="UTC"',
     };
     const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled&$orderby=start/dateTime&$top=25`;
     const res = await axios.get(url, { headers });
@@ -430,6 +516,8 @@ class GraphService {
             email: a.emailAddress?.address || '',
           }))
           .filter((a) => a.email || a.name);
+        const startIso = e.start?.dateTime ? `${String(e.start.dateTime).replace(/Z$/i, '')}Z` : '';
+        const endIso = e.end?.dateTime ? `${String(e.end.dateTime).replace(/Z$/i, '')}Z` : '';
         return {
           id: e.id,
           subject: e.subject || 'Untitled Meeting',
@@ -437,22 +525,30 @@ class GraphService {
           organizerEmail: e.organizer?.emailAddress?.address || targetEmail,
           attendeesCount: attendeesList.length || 1,
           attendees: attendeesList,
-          start: e.start?.dateTime,
-          end: e.end?.dateTime,
-          timeLabel: `${this.formatTimeIst(e.start?.dateTime)} – ${this.formatTimeIst(e.end?.dateTime)} (IST)`,
+          start: startIso,
+          end: endIso,
+          timeLabel: `${this.formatTimeIst(startIso, iana)} – ${this.formatTimeIst(endIso, iana)} (${tzLabel})`,
           joinUrl: e.onlineMeeting?.joinUrl || null,
         };
       });
-    return { date: dateStr, userEmail: targetEmail, events, mode: 'live' };
+    return { date: dateStr, userEmail: targetEmail, timeZone: iana, events, mode: 'live' };
   }
 
-  async findCommonFreeSlots(attendeeEmails = [], dateInput = 'today', durationMinutes = 30, organizerEmail = null, includeOrganizer = false) {
-    const dateStr = this.resolveDateInput(dateInput);
+  async findCommonFreeSlots(attendeeEmails = [], dateInput = 'today', durationMinutes = 30, organizerEmail = null, includeOrganizer = false, tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const dateStr = this.resolveDateInput(dateInput, iana);
     const org = (organizerEmail || this.defaultOrganizer).trim();
     const baseList = includeOrganizer ? [org, ...attendeeEmails] : [...attendeeEmails];
     const schedulesList = Array.from(new Set(baseList.filter(Boolean)));
     if (!schedulesList.length && org) schedulesList.push(org);
     const busyIntervals = [];
+    const workingWindows = [];
+    const workingHoursInfo = [];
+
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const targetDayName = dayNames[new Date(`${dateStr}T12:00:00Z`).getUTCDay()];
+    const defaultStartMs = zonedDateTimeToUtcMs(dateStr, '09:30:00', iana);
+    const defaultEndMs = zonedDateTimeToUtcMs(dateStr, '18:00:00', iana);
 
     if (!this.isConfigured) {
       for (const evt of this.demoEvents) {
@@ -464,19 +560,22 @@ class GraphService {
           busyIntervals.push({ start: new Date(evt.start).getTime(), end: new Date(evt.end).getTime(), subject: evt.subject });
         }
       }
+      workingWindows.push({ startMs: defaultStartMs, endMs: defaultEndMs });
     } else {
       const token = await this.getGraphToken();
       const headers = {
         Authorization: `Bearer ${token}`,
-        Prefer: 'outlook.timezone="India Standard Time"',
+        Prefer: 'outlook.timezone="UTC"',
         'Content-Type': 'application/json',
       };
+      const queryStartIso = new Date(zonedDateTimeToUtcMs(dateStr, '00:00:00', iana) - 12 * 3600 * 1000).toISOString().slice(0, 19);
+      const queryEndIso = new Date(zonedDateTimeToUtcMs(dateStr, '23:59:59', iana) + 12 * 3600 * 1000).toISOString().slice(0, 19);
       const res = await axios.post(
         `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(org)}/calendar/getSchedule`,
         {
           schedules: schedulesList,
-          startTime: { dateTime: `${dateStr}T09:30:00`, timeZone: 'India Standard Time' },
-          endTime: { dateTime: `${dateStr}T18:00:00`, timeZone: 'India Standard Time' },
+          startTime: { dateTime: queryStartIso, timeZone: 'UTC' },
+          endTime: { dateTime: queryEndIso, timeZone: 'UTC' },
           availabilityViewInterval: 30,
         },
         { headers }
@@ -484,20 +583,50 @@ class GraphService {
       for (const sch of res.data.value || []) {
         for (const item of sch.scheduleItems || []) {
           if (item.status && item.status !== 'free') {
+            const sIso = `${String(item.start.dateTime).replace(/Z$/i, '')}Z`;
+            const eIso = `${String(item.end.dateTime).replace(/Z$/i, '')}Z`;
             busyIntervals.push({
-              start: this.parseIstDate(item.start.dateTime).getTime(),
-              end: this.parseIstDate(item.end.dateTime).getTime(),
+              start: new Date(sIso).getTime(),
+              end: new Date(eIso).getTime(),
               subject: item.subject || 'Busy',
             });
+          }
+        }
+        const wh = sch.workingHours;
+        if (wh && wh.startTime && wh.endTime) {
+          const whIana = toIanaZone(wh.timeZone?.name || iana);
+          const days = Array.isArray(wh.daysOfWeek) ? wh.daysOfWeek.map((d) => String(d).toLowerCase()) : null;
+          const whStart = String(wh.startTime).slice(0, 5);
+          const whEnd = String(wh.endTime).slice(0, 5);
+          workingHoursInfo.push({
+            user: sch.scheduleId,
+            startTime: whStart,
+            endTime: whEnd,
+            timeZone: whIana,
+            tzLabel: getTzShortLabel(whIana),
+            isWorkingDay: !days || days.includes(targetDayName),
+          });
+          if (days && !days.includes(targetDayName)) {
+            workingWindows.push({ startMs: 0, endMs: 0 }); // non-working day
+          } else {
+            const sMs = zonedDateTimeToUtcMs(dateStr, wh.startTime, whIana);
+            const eMs = zonedDateTimeToUtcMs(dateStr, wh.endTime, whIana);
+            if (!Number.isNaN(sMs) && !Number.isNaN(eMs) && eMs > sMs) {
+              workingWindows.push({ startMs: sMs, endMs: eMs });
+            }
           }
         }
       }
     }
 
-    // Build contiguous merged free windows between 09:30 and 18:00 IST
-    const dayStartMs = new Date(`${dateStr}T09:30:00+05:30`).getTime();
-    const dayEndMs = new Date(`${dateStr}T18:00:00+05:30`).getTime();
-    const isToday = dateStr === this.getDateString(0);
+    // Intersect all participants' Outlook working hours (fall back to organizer's local 09:30-18:00 if none set)
+    let dayStartMs = workingWindows.length ? Math.max(...workingWindows.map((w) => w.startMs)) : defaultStartMs;
+    let dayEndMs = workingWindows.length ? Math.min(...workingWindows.map((w) => w.endMs)) : defaultEndMs;
+    if (dayEndMs <= dayStartMs) {
+      return { date: dateStr, timeZone: iana, checkedUsers: schedulesList, workingHoursInfo, freeSlots: [], busyIntervals };
+    }
+
+    const isToday = dateStr === this.getDateString(0, iana);
     const minStartMs = isToday ? Math.max(dayStartMs, Date.now()) : dayStartMs;
     const stepMs = 30 * 60 * 1000;
     const minDurMs = (durationMinutes || 30) * 60 * 1000;
@@ -525,11 +654,11 @@ class GraphService {
         return {
           startIso,
           endIso,
-          label: `${this.formatTimeIst(startIso)} – ${this.formatTimeIst(endIso)}`,
+          label: `${this.formatTimeIst(startIso, iana)} – ${this.formatTimeIst(endIso, iana)}`,
         };
       });
 
-    return { date: dateStr, checkedUsers: schedulesList, freeSlots, busyIntervals };
+    return { date: dateStr, timeZone: iana, checkedUsers: schedulesList, workingHoursInfo, freeSlots, busyIntervals };
   }
 
   async bookTeamsMeeting({ organizerEmail, attendeeEmails = [], subject, startIso, endIso, agenda = '', force = false, includeOrganizer = true }) {
@@ -877,28 +1006,33 @@ class GraphService {
     return { mode: 'live', sent: true, to: toEmail, subject: subject || 'Re: Follow-up' };
   }
 
-  async getWeeklyMeetingStats(userEmail) {
+  async getWeeklyMeetingStats(userEmail, tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const offMs = getTzOffsetMs(iana);
     const targetEmail = (userEmail || this.defaultOrganizer).trim();
-    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
-    const dayOfWeek = nowIst.getUTCDay(); // 0=Sun..6=Sat
+    const nowLocal = new Date(Date.now() + offMs);
+    const dayOfWeek = nowLocal.getUTCDay(); // 0=Sun..6=Sat
     const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 
-    const thisMonIst = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate() + diffToMon));
-    const thisMonStr = thisMonIst.toISOString().slice(0, 10);
-    const thisSunIst = new Date(thisMonIst.getTime() + 6 * 86400000);
-    const thisSunStr = thisSunIst.toISOString().slice(0, 10);
+    const thisMonLocal = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), nowLocal.getUTCDate() + diffToMon));
+    const thisMonStr = thisMonLocal.toISOString().slice(0, 10);
+    const thisSunStr = new Date(thisMonLocal.getTime() + 6 * 86400000).toISOString().slice(0, 10);
 
-    const lastMonIst = new Date(thisMonIst.getTime() - 7 * 86400000);
-    const lastMonStr = lastMonIst.toISOString().slice(0, 10);
-    const lastSunIst = new Date(thisMonIst.getTime() - 86400000);
-    const lastSunStr = lastSunIst.toISOString().slice(0, 10);
+    const lastMonStr = new Date(thisMonLocal.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+    const lastSunStr = new Date(thisMonLocal.getTime() - 86400000).toISOString().slice(0, 10);
+
+    const toLocalDateStr = (iso) => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return new Date(d.getTime() + getTzOffsetMs(iana, d)).toISOString().slice(0, 10);
+    };
 
     const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const buildSummary = (thisEvents, lastEvents) => {
       const calcHours = (list) => {
         const totalMin = list.reduce((sum, e) => {
-          const s = this.parseIstDate(e.start?.dateTime || e.start).getTime();
-          const en = this.parseIstDate(e.end?.dateTime || e.end).getTime();
+          const s = new Date(e.startIso || e.start).getTime();
+          const en = new Date(e.endIso || e.end).getTime();
           const mins = Number.isFinite(s) && Number.isFinite(en) && en > s ? (en - s) / 60000 : 30;
           return sum + Math.min(mins, 480);
         }, 0);
@@ -914,8 +1048,8 @@ class GraphService {
       const deltaLabel = diff > 0 ? `+${diff} mtg` : `${diff} mtg`;
 
       const dailyBreakdown = dayNames.map((dayLabel, i) => {
-        const dStr = new Date(thisMonIst.getTime() + i * 86400000).toISOString().slice(0, 10);
-        const dayEvents = thisEvents.filter((e) => String(e.start?.dateTime || e.start || '').startsWith(dStr));
+        const dStr = new Date(thisMonLocal.getTime() + i * 86400000).toISOString().slice(0, 10);
+        const dayEvents = thisEvents.filter((e) => (e.localDateStr || String(e.start || '').slice(0, 10)) === dStr);
         return {
           dayLabel,
           dateStr: dStr,
@@ -945,16 +1079,24 @@ class GraphService {
     const token = await this.getGraphToken();
     const headers = {
       Authorization: `Bearer ${token}`,
-      Prefer: 'outlook.timezone="India Standard Time"',
+      Prefer: 'outlook.timezone="UTC"',
     };
     const fetchRange = async (startStr, endStr) => {
-      const startDt = encodeURIComponent(`${startStr}T00:00:00+05:30`);
-      const endDt = encodeURIComponent(`${endStr}T23:59:59+05:30`);
+      const startDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(startStr, '00:00:00', iana)).toISOString());
+      const endDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(endStr, '23:59:59', iana)).toISOString());
       const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,isCancelled&$top=50`;
       const res = await axios.get(url, { headers });
-      return (res.data.value || []).filter(
-        (e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:')
-      );
+      return (res.data.value || [])
+        .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
+        .map((e) => {
+          const startIso = e.start?.dateTime ? `${String(e.start.dateTime).replace(/Z$/i, '')}Z` : '';
+          const endIso = e.end?.dateTime ? `${String(e.end.dateTime).replace(/Z$/i, '')}Z` : '';
+          return {
+            startIso,
+            endIso,
+            localDateStr: toLocalDateStr(startIso),
+          };
+        });
     };
 
     const [thisEvents, lastEvents] = await Promise.all([
@@ -964,11 +1106,14 @@ class GraphService {
     return buildSummary(thisEvents, lastEvents);
   }
 
-  async getMonthMeetings(userEmail, year, month) {
+  async getMonthMeetings(userEmail, year, month, tz = DEFAULT_TZ) {
+    const iana = toIanaZone(tz);
+    const tzLabel = this.getTzLabel(iana);
+    const offMs = getTzOffsetMs(iana);
     const targetEmail = (userEmail || this.defaultOrganizer).trim();
-    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
-    const y = Number(year) || nowIst.getUTCFullYear();
-    const m = Number(month) || (nowIst.getUTCMonth() + 1); // 1-12
+    const nowLocal = new Date(Date.now() + offMs);
+    const y = Number(year) || nowLocal.getUTCFullYear();
+    const m = Number(month) || (nowLocal.getUTCMonth() + 1); // 1-12
     const mm = String(m).padStart(2, '0');
     const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const startStr = `${y}-${mm}-01`;
@@ -984,40 +1129,44 @@ class GraphService {
           id: e.id,
           subject: e.subject,
           dateStr: e.start.slice(0, 10),
-          timeLabel: `${this.formatTimeIst(e.start)} – ${this.formatTimeIst(e.end)} (IST)`,
+          timeLabel: `${this.formatTimeIst(e.start, iana)} – ${this.formatTimeIst(e.end, iana)} (${tzLabel})`,
           organizer: e.organizer,
           attendeesCount: e.attendees.length,
           joinUrl: e.joinUrl,
         }));
-      return { year: y, month: m, events };
+      return { year: y, month: m, timeZone: iana, events };
     }
 
     const token = await this.getGraphToken();
     const headers = {
       Authorization: `Bearer ${token}`,
-      Prefer: 'outlook.timezone="India Standard Time"',
+      Prefer: 'outlook.timezone="UTC"',
     };
-    const startDt = encodeURIComponent(`${startStr}T00:00:00+05:30`);
-    const endDt = encodeURIComponent(`${endStr}T23:59:59+05:30`);
+    const startDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(startStr, '00:00:00', iana)).toISOString());
+    const endDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(endStr, '23:59:59', iana)).toISOString());
     const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,organizer,attendees,onlineMeeting,isCancelled&$orderby=start/dateTime&$top=100`;
     const res = await axios.get(url, { headers });
 
     const events = (res.data.value || [])
       .filter((e) => !e.isCancelled && !String(e.subject || '').toLowerCase().startsWith('canceled:'))
       .map((e) => {
-        const startRaw = e.start?.dateTime || '';
-        const endRaw = e.end?.dateTime || '';
+        const startIso = e.start?.dateTime ? `${String(e.start.dateTime).replace(/Z$/i, '')}Z` : '';
+        const endIso = e.end?.dateTime ? `${String(e.end.dateTime).replace(/Z$/i, '')}Z` : '';
+        const dObj = new Date(startIso);
+        const localDateStr = Number.isNaN(dObj.getTime())
+          ? ''
+          : new Date(dObj.getTime() + getTzOffsetMs(iana, dObj)).toISOString().slice(0, 10);
         return {
           id: e.id,
           subject: e.subject || 'Untitled Meeting',
-          dateStr: startRaw.slice(0, 10),
-          timeLabel: `${this.formatTimeIst(startRaw)} – ${this.formatTimeIst(endRaw)} (IST)`,
+          dateStr: localDateStr,
+          timeLabel: `${this.formatTimeIst(startIso, iana)} – ${this.formatTimeIst(endIso, iana)} (${tzLabel})`,
           organizer: e.organizer?.emailAddress?.name || targetEmail,
           attendeesCount: (e.attendees || []).length || 1,
           joinUrl: e.onlineMeeting?.joinUrl || null,
         };
       });
-    return { year: y, month: m, events };
+    return { year: y, month: m, timeZone: iana, events };
   }
 
   /**

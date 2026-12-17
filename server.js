@@ -217,7 +217,7 @@ app.post('/api/chat-stream', async (req, res) => {
   };
 
   try {
-    const { message, sessionId = 'ceo-session', userEmail, userName } = req.body;
+    const { message, sessionId = 'ceo-session', userEmail, userName, timeZone } = req.body;
     if (!message) {
       sendEvent('error', { error: 'Message is required' });
       return res.end();
@@ -226,7 +226,7 @@ app.post('/api/chat-stream', async (req, res) => {
     const result = await meetingBrain.processMessageStream(
       sessionId,
       message,
-      { userEmail, userName },
+      { userEmail, userName, timeZone },
       (chunk) => sendEvent('chunk', { text: chunk }),
       (status) => sendEvent('status', { text: status })
     );
@@ -323,12 +323,13 @@ app.get('/api/next-meeting', async (req, res) => {
 app.get('/api/today-glance', async (req, res) => {
   try {
     const userEmail = req.query.userEmail || graphService.defaultOrganizer;
+    const tz = req.query.tz || undefined;
     const nowMs = Date.now();
     const [schedRes, freeRes, mailRes, statsRes, bdayRes] = await Promise.allSettled([
-      graphService.getUserMeetings(userEmail, 'today'),
-      graphService.findCommonFreeSlots([userEmail], 'today', 30, userEmail, false),
+      graphService.getUserMeetings(userEmail, 'today', tz),
+      graphService.findCommonFreeSlots([userEmail], 'today', 30, userEmail, false, tz),
       graphService.getRecentEmails(userEmail, 15),
-      graphService.getWeeklyMeetingStats(userEmail),
+      graphService.getWeeklyMeetingStats(userEmail, tz),
       graphService.getTeamBirthdays(userEmail),
     ]);
 
@@ -368,7 +369,8 @@ app.get('/api/today-glance', async (req, res) => {
 app.get('/api/calendar-month', async (req, res) => {
   try {
     const userEmail = req.query.userEmail || graphService.defaultOrganizer;
-    const data = await graphService.getMonthMeetings(userEmail, req.query.year, req.query.month);
+    const tz = req.query.tz || undefined;
+    const data = await graphService.getMonthMeetings(userEmail, req.query.year, req.query.month, tz);
     res.json({ success: true, ...data });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

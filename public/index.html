@@ -3010,7 +3010,8 @@
             sessionId,
             message: text,
             userEmail: activeUserEmail,
-            userName: activeUserName
+            userName: activeUserName,
+            timeZone: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata')
           })
         });
         const reader = res.body.getReader();
@@ -3306,7 +3307,8 @@
       if (titleEl) titleEl.textContent = `${monthNames[_calMonth - 1]} ${_calYear}`;
       if (gridEl) gridEl.innerHTML = '<div style="grid-column:span 7; text-align:center; padding:18px; color:#64748b; font-size:12.5px;">Loading calendar...</div>';
       try {
-        const res = await fetch(`/api/calendar-month?userEmail=${encodeURIComponent(activeUserEmail || '')}&year=${_calYear}&month=${_calMonth}`);
+        const clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+        const res = await fetch(`/api/calendar-month?userEmail=${encodeURIComponent(activeUserEmail || '')}&year=${_calYear}&month=${_calMonth}&tz=${encodeURIComponent(clientTz)}`);
         const data = await res.json();
         _calEvents = data.success ? (data.events || []) : [];
       } catch (e) {
@@ -3379,7 +3381,8 @@
       const listEl = document.getElementById('upcomingMeetingsList');
       if (!listEl) return;
       try {
-        const res = await fetch('/api/today-glance?userEmail=' + encodeURIComponent(activeUserEmail || ''));
+        const clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+        const res = await fetch('/api/today-glance?userEmail=' + encodeURIComponent(activeUserEmail || '') + '&tz=' + encodeURIComponent(clientTz));
         const data = await res.json();
         if (!data.success) return;
         if (mEl) mEl.textContent = data.meetingsCount ?? 0;
