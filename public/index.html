@@ -1986,7 +1986,7 @@
                   </svg>
                 </div>
                 <div class="bot-card">
-                  <strong>Hello!</strong> I can check your today's or upcoming schedule, find common free slots across
+                  <strong id="welcomeGreetingHello">Hello! 👋</strong> I can check your today's or upcoming schedule, find common free slots across
                   your team, and book live Microsoft Teams meetings in seconds.
                 </div>
               </div>
@@ -2467,6 +2467,11 @@
       el.innerHTML = `${escHtml(initials)}<img src="/api/photo/${encodeURIComponent(email)}" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 0.2s ease;" onload="this.style.opacity=1" onerror="this.remove()" />`;
       el.style.position = 'relative';
       el.style.display = 'inline-flex';
+      const greetEl = document.getElementById('welcomeGreetingHello');
+      if (greetEl) {
+        const cleanName = String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        greetEl.textContent = cleanName ? `Hello, ${cleanName}! 👋` : 'Hello! 👋';
+      }
     }
 
     function switchDemoUser() {
