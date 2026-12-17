@@ -3404,6 +3404,10 @@
         const res = await fetch('/api/today-glance?userEmail=' + encodeURIComponent(activeUserEmail || '') + '&tz=' + encodeURIComponent(clientTz));
         const data = await res.json();
         if (!data.success) return;
+        if (data.userDisplayName) {
+          activeUserName = data.userDisplayName;
+          updateTopUserAvatar(activeUserEmail, activeUserName);
+        }
         if (mEl) mEl.textContent = data.meetingsCount ?? 0;
         if (fEl) fEl.textContent = data.freeSlotsCount ?? 0;
         if (eEl) eEl.textContent = data.followUpsCount ?? 0;
