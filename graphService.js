@@ -56,7 +56,7 @@ function getTzOffsetMs(ianaZone, refDate = new Date()) {
 
 function getTzShortLabel(ianaZone, refDate = new Date()) {
   const tz = toIanaZone(ianaZone);
-  if (tz === 'Asia/Kolkata' || tz === 'Asia/Colombo') return 'IST';
+  if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' || tz === 'Asia/Colombo') return 'IST';
   if (tz === 'Asia/Dubai') return 'GST';
   try {
     const val = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
@@ -534,7 +534,7 @@ class GraphService {
     return { date: dateStr, userEmail: targetEmail, timeZone: iana, events, mode: 'live' };
   }
 
-  async findCommonFreeSlots(attendeeEmails = [], dateInput = 'today', durationMinutes = 30, organizerEmail = null, includeOrganizer = false, tz = DEFAULT_TZ) {
+  async findCommonFreeSlots(attendeeEmails = [], dateInput = 'today', durationMinutes = 15, organizerEmail = null, includeOrganizer = false, tz = DEFAULT_TZ) {
     const iana = toIanaZone(tz);
     const dateStr = this.resolveDateInput(dateInput, iana);
     const org = (organizerEmail || this.defaultOrganizer).trim();
@@ -576,7 +576,7 @@ class GraphService {
           schedules: schedulesList,
           startTime: { dateTime: queryStartIso, timeZone: 'UTC' },
           endTime: { dateTime: queryEndIso, timeZone: 'UTC' },
-          availabilityViewInterval: 30,
+          availabilityViewInterval: 15,
         },
         { headers }
       );
@@ -628,8 +628,8 @@ class GraphService {
 
     const isToday = dateStr === this.getDateString(0, iana);
     const minStartMs = isToday ? Math.max(dayStartMs, Date.now()) : dayStartMs;
-    const stepMs = 30 * 60 * 1000;
-    const minDurMs = (durationMinutes || 30) * 60 * 1000;
+    const stepMs = 15 * 60 * 1000;
+    const minDurMs = (durationMinutes || 15) * 60 * 1000;
 
     const mergedRanges = [];
     for (let t = dayStartMs; t + stepMs <= dayEndMs; t += stepMs) {

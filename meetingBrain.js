@@ -279,7 +279,7 @@ class MeetingBrain {
         };
       }
       const includeMe = Boolean(args.includeMe);
-      const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 30, organizerEmail, includeMe, tz);
+      const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 15, organizerEmail, includeMe, tz);
       const whSummary = (res.workingHoursInfo || [])
         .map((w) => `${w.user.split('@')[0]} (${w.startTime}–${w.endTime} ${w.tzLabel}${w.isWorkingDay ? '' : ', Off-day'})`)
         .join(', ');
