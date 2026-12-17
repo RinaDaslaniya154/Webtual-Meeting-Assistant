@@ -2690,6 +2690,7 @@
     function formatMd(txt) {
       return String(txt || '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/🟢\s*/g, '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,0.18);vertical-align:middle;margin-right:6px;margin-top:-2px;"></span>')
         .replace(/\*\*(Teams Meeting Booked Successfully!)\*\*/g, '<strong style="color:#16a34a;font-size:13.8px;">$1</strong>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
