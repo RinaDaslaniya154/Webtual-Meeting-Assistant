@@ -189,6 +189,21 @@ class MeetingBrain {
             },
           },
           {
+            name: 'get_working_hours',
+            description: 'Get the live Outlook working hours and time zone for one or more employees (or the logged-in user). Use this whenever the user asks about someone\'s working hours, office hours, shift timings, or time zone.',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                employees: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                  description: 'List of employee names or emails (e.g. ["Rina Patel", "Gaurav Vaniya"]).',
+                },
+              },
+              required: ['employees'],
+            },
+          },
+          {
             name: 'summarize_last_meeting',
             description: 'Get details summary of the user most recently completed meeting (topic, time, organizer, attendees, agenda/notes).',
             parameters: { type: 'OBJECT', properties: {} },
@@ -260,6 +275,29 @@ class MeetingBrain {
       };
     }
 
+    if (fnName === 'get_working_hours') {
+      const rawEmps = (args.employees || []).map((s) => String(s || '').trim()).filter(Boolean);
+      const normalizedEmps = !rawEmps.length || rawEmps.every((s) => /^(me|mine|myself|self)$/i.test(s))
+        ? [organizerEmail]
+        : rawEmps.map((s) => (/^(me|mine|myself|self)$/i.test(s) ? organizerEmail : s));
+      const resolved = await graphService.resolveEmployeeEmails(normalizedEmps);
+      if (!resolved.length) {
+        return { reply: `🔍 Please specify valid employee names (e.g., Rina Patel, Gaurav Vaniya).` };
+      }
+      const emails = resolved.map((r) => r.mail);
+      const res = await graphService.findCommonFreeSlots(emails, 'today', 15, organizerEmail, false, tz);
+      const infoList = res.workingHoursInfo || [];
+      if (!infoList.length) {
+        return { reply: `🕒 No Outlook working hours configured for **${resolved.map((r) => r.displayName).join(', ')}**.` };
+      }
+      const lines = infoList.map((w) => {
+        const emp = resolved.find((r) => r.mail.toLowerCase() === String(w.user || '').toLowerCase());
+        const name = emp ? emp.displayName : w.user;
+        return `• **${name}:** ${w.startTime} – ${w.endTime} (${w.tzLabel}, ${w.timeZone})${w.isWorkingDay ? '' : ' — *Off-day today*'}`;
+      });
+      return { reply: `🕒 **Outlook Working Hours:**\n${lines.join('\n')}` };
+    }
+
     if (fnName === 'find_common_free_slots') {
       const rawEmps = (args.employees || []).map((s) => String(s || '').trim()).filter(Boolean);
       const wantsSelfOnly = !rawEmps.length || rawEmps.every((s) => /^(me|mine|myself|self)$/i.test(s));
@@ -272,12 +310,6 @@ class MeetingBrain {
       }
       const emails = resolved.map((r) => r.mail);
       const names = resolved.map((r) => r.displayName);
-      const access = await graphService.checkHierarchyAccess(organizerEmail, resolved);
-      if (!access.allowed) {
-        return {
-          reply: `🔒 **Access Denied (Hierarchy Policy):** You can only check availability for employees under you. Not authorized for: **${access.unauthorized.join(', ')}**.`,
-        };
-      }
       const includeMe = Boolean(args.includeMe);
       const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 15, organizerEmail, includeMe, tz);
       const whSummary = (res.workingHoursInfo || [])

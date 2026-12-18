@@ -316,7 +316,17 @@ class GraphService {
       const clean = String(item || '').trim().toLowerCase();
       if (!clean) continue;
       if (clean.includes('@')) {
-        const match = allUsers.find((u) => (u.mail || '').toLowerCase() === clean);
+        let match = allUsers.find((u) => (u.mail || '').toLowerCase() === clean);
+        if (!match) {
+          const localNorm = clean.split('@')[0].replace(/[._-]+/g, ' ').trim();
+          const parts = localNorm.split(/\s+/).filter(Boolean);
+          match =
+            allUsers.find((u) => (u.displayName || '').toLowerCase() === localNorm) ||
+            (parts.length >= 2 && allUsers.find((u) => {
+              const dp = (u.displayName || '').toLowerCase().split(/\s+/);
+              return dp[0] === parts[0] && dp[1] && dp[1].startsWith(parts[1]);
+            }));
+        }
         resolved.push(match || { displayName: item, mail: item });
         continue;
       }
