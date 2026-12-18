@@ -943,22 +943,41 @@ class GraphService {
       Authorization: `Bearer ${token}`,
       Prefer: 'outlook.body-content-type="text"',
     };
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/mailFolders/inbox/messages?$top=${top}&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,importance,isRead,bodyPreview,body,webLink,toRecipients`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/mailFolders/inbox/messages?$top=${top}&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,importance,isRead,bodyPreview,body,webLink,toRecipients,conversationId`;
     const res = await axios.get(url, { headers });
     const todayStr = this.getDateString(0);
     const yesterdayStr = this.getDateString(-1);
 
+    const cleanBodyText = (raw) => {
+      return String(raw || '')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/\r\n/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    };
+
     const emails = (res.data.value || []).map((m) => {
       const dt = m.receivedDateTime || new Date().toISOString();
       const istDate = new Date(new Date(dt).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
-      const timeStr = this.formatTimeIst(dt);
+      const timeStr = this.formatTimeIst(dt).toUpperCase();
       const receivedLabel =
-        istDate === todayStr ? timeStr : istDate === yesterdayStr ? 'Yesterday' : `${istDate}`;
+        istDate === todayStr ? timeStr : istDate === yesterdayStr ? `Yesterday, ${timeStr}` : `${istDate}, ${timeStr}`;
 
       const toList = (m.toRecipients || []).map((r) => (r.emailAddress?.address || '').toLowerCase());
-      const rawBody = String(m.body?.content || m.bodyPreview || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      const rawBody = cleanBodyText(m.body?.content || m.bodyPreview || '');
       return {
         id: m.id,
+        conversationId: m.conversationId || '',
         subject: m.subject || '(No Subject)',
         fromName: m.from?.emailAddress?.name || m.from?.emailAddress?.address || 'Unknown',
         fromEmail: m.from?.emailAddress?.address || '',
@@ -969,7 +988,7 @@ class GraphService {
         isRead: Boolean(m.isRead),
         isDirectTo: toList.includes(targetEmail.toLowerCase()),
         preview: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 320),
-        bodyText: rawBody.slice(0, 1600),
+        bodyText: rawBody.slice(0, 3500),
         webLink: m.webLink || 'https://outlook.office.com/mail/',
       };
     });

@@ -2494,29 +2494,45 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    let _emailSummaryRange = 'today';
+
+    function setEmailSummaryRange(r) {
+      _emailSummaryRange = r === '7d' ? '7d' : 'today';
+      loadEmailSummary();
+    }
+
     async function loadEmailSummary() {
       const box = document.getElementById('emailList');
       box.innerHTML = '<div class="email-loading"><span class="spinner"></span><span>Analyzing your Outlook inbox...</span></div>';
       try {
-        const res = await fetch('/api/email-summary?userEmail=' + encodeURIComponent(activeUserEmail || '') + '&userName=' + encodeURIComponent(activeUserName || ''));
+        const res = await fetch('/api/email-summary?userEmail=' + encodeURIComponent(activeUserEmail || '') + '&userName=' + encodeURIComponent(activeUserName || '') + '&range=' + encodeURIComponent(_emailSummaryRange));
         const data = await res.json();
         if (!data.success) {
           box.innerHTML = `<div class="cap-card" style="border-color:#fecaca;color:#b91c1c;">⚠️ ${escHtml(data.error || 'Could not load emails')}</div>`;
           return;
         }
-        const highRows = data.highPriorityRows || [];
-        const finRows = data.financialRows || [];
-        const bulletSecs = data.bulletSections || [];
-        const actionPlan = data.actionPlan || [];
-        const takeaways = data.takeawayPriorities || [];
+        const prioGroups = data.priorityGroups || [];
+        const teamProg = data.teamProgress || null;
+        const actionList = data.actionList || [];
+        const recs = data.recommendations || null;
         const items = data.items || [];
 
-        if (!highRows.length && !finRows.length && !bulletSecs.length && !actionPlan.length && !items.length) {
+        if (!prioGroups.length && !teamProg && !actionList.length && !items.length) {
           box.innerHTML = '<div class="cap-card">✅ Inbox is clear — no urgent emails right now.</div>';
           return;
         }
 
-        if (highRows.length || finRows.length || bulletSecs.length || actionPlan.length) {
+        const prioDot = (p) => /high/i.test(p) ? '🔴' : /medium/i.test(p) ? '🟠' : (/low/i.test(p) ? '⚪' : '🟢');
+        const rangeToggleHtml = `
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:inline-flex;background:#f1f5f9;padding:3px;border-radius:10px;border:1px solid #e2e8f0;">
+              <button type="button" onclick="setEmailSummaryRange('today')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === 'today' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === 'today' ? '#fff' : '#475569'};">Today (24h)</button>
+              <button type="button" onclick="setEmailSummaryRange('7d')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === '7d' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === '7d' ? '#fff' : '#475569'};">Last 7 Days</button>
+            </div>
+            <button type="button" onclick="loadEmailSummary()" style="padding:6px 11px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12px;font-weight:600;cursor:pointer;">↻ Refresh</button>
+          </div>`;
+
+        if (prioGroups.length || teamProg || actionList.length) {
           window._emailReplyItems = [];
           const isNoReplySender = (email, name) =>
             /\b(no-?reply|donotreply|do-not-reply|mailer-daemon|notifications?|alerts?|automated)\b/i.test(`${email || ''} ${name || ''}`);
@@ -2528,129 +2544,137 @@
               fromName: row.fromName || fallbackTopic || '',
               fromEmail: row.fromEmail || '',
               subject: row.subject || fallbackTopic || 'Follow-up',
-              snippet: row.snippet || row.summary || row.status || '',
-              summary: row.summary || row.status || '',
-              action: row.action || '',
+              snippet: row.snippet || row.summaryIntro || '',
+              summary: row.summaryIntro || '',
+              action: (row.actionBullets || []).join('; ') || row.actionInline || '',
             });
-            return `<div style="margin-top:6px;"><button type="button" onclick="openEmailReplyModal(${idx})" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-size:11.5px;font-weight:600;cursor:pointer;">✨ Draft Reply</button></div>`;
+            return `<button type="button" onclick="openEmailReplyModal(${idx})" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-size:11.5px;font-weight:600;cursor:pointer;">✨ Draft Reply</button>`;
           };
-          const prioDot = (p) => /high/i.test(p) ? '🔴' : /medium/i.test(p) ? '🟠' : '🟡';
+
           let html = `
-            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:22px 24px;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
-              <div style="font-size:19px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-                <span>📬</span><span>Your Daily Email Summary</span>
+            <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:22px 26px;box-shadow:0 4px 16px rgba(15,23,42,0.04);color:#1e293b;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                <div>
+                  <div style="font-size:19px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+                    <span>✉️</span><span>Your Daily Email Summary</span>
+                  </div>
+                  <div style="font-size:13px;font-weight:700;color:#334155;">${escHtml(data.dateLabel || '')}</div>
+                </div>
+                ${rangeToggleHtml}
               </div>
-              <div style="font-size:12.5px;font-weight:600;color:#475569;margin-bottom:4px;">${escHtml(data.dateLabel || '')}</div>
-              <div style="font-size:13.5px;color:#1e293b;margin-bottom:18px;line-height:1.5;">${escHtml(data.greeting || 'Here is your email summary based on the messages reviewed today.')}</div>`;
+              <div style="font-size:13.5px;color:#1e293b;line-height:1.55;white-space:pre-line;margin-bottom:6px;">${escHtml(data.greeting || '')}</div>
+              ${data.confidentialNote ? `<div style="font-size:12.5px;color:#475569;font-style:italic;margin-bottom:18px;">${escHtml(data.confidentialNote)}</div>` : '<div style="margin-bottom:14px;"></div>'}`;
 
-          if (highRows.length) {
+          let itemCounter = 0;
+          prioGroups.forEach((grp) => {
             html += `
               <div style="margin-bottom:20px;">
-                <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-                  <span>🔴</span><span>High Priority: Action Required</span>
-                </div>
-                <table class="fin-table" style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;background:#fff;">
-                  <thead>
-                    <tr style="background:#f8fafc;">
-                      <th style="width:22%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Topic</th>
-                      <th style="width:44%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Summary</th>
-                      <th style="width:34%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${highRows.map((r) => `
-                      <tr>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;font-weight:600;color:#0f172a;vertical-align:top;font-size:12.5px;">
-                          ${r.webLink ? `<a href="${escHtml(r.webLink)}" target="_blank" style="color:#0f172a;text-decoration:none;">${escHtml(r.topic)} ↗</a>` : escHtml(r.topic)}
-                        </td>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;vertical-align:top;font-size:12.5px;line-height:1.45;">${escHtml(r.summary)}</td>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;vertical-align:top;font-size:12.5px;line-height:1.45;">${escHtml(r.action)}${registerReplyItem(r, r.topic)}</td>
-                      </tr>`).join('')}
-                  </tbody>
-                </table>
-              </div>`;
-          }
-
-          if (finRows.length) {
-            html += `
-              <div style="margin-bottom:20px;">
-                <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-                  <span>💰</span><span>Financial and Invoice Updates</span>
-                </div>
-                <table class="fin-table" style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;background:#fff;">
-                  <thead>
-                    <tr style="background:#f8fafc;">
-                      <th style="width:32%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Client / Source</th>
-                      <th style="width:34%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Status</th>
-                      <th style="width:34%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Recommended action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${finRows.map((r) => `
-                      <tr>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;font-weight:600;color:#0f172a;font-size:12.5px;">
-                          ${r.webLink ? `<a href="${escHtml(r.webLink)}" target="_blank" style="color:#0f172a;text-decoration:none;">${escHtml(r.client)} ↗</a>` : escHtml(r.client)}
-                        </td>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(r.status)}</td>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(r.action)}${registerReplyItem(r, r.client)}</td>
-                      </tr>`).join('')}
-                  </tbody>
-                </table>
-              </div>`;
-          }
-
-          bulletSecs.forEach((sec) => {
-            html += `
-              <div style="margin-bottom:18px;">
-                <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
-                  <span>${escHtml(sec.emoji || '📌')}</span><span>${escHtml(sec.heading)}</span>
-                </div>
-                <ul style="margin:6px 0 0 18px;padding:0;color:#334155;font-size:13px;line-height:1.55;">
-                  ${sec.bullets.map((b) => `
-                    <li style="margin-bottom:5px;">
-                      ${b.label ? `<strong>${escHtml(b.label)}:</strong> ` : ''}${escHtml(b.text)}
-                      ${b.webLink ? ` <a href="${escHtml(b.webLink)}" target="_blank" style="font-size:11.5px;color:#4f46e5;text-decoration:none;font-weight:600;">[Open ↗]</a>` : ''}
-                    </li>`).join('')}
-                </ul>
-              </div>`;
+                <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;gap:7px;">
+                  <span>${escHtml(grp.emoji)}</span><span>${escHtml(grp.heading)}</span>
+                </div>`;
+            grp.items.forEach((it) => {
+              itemCounter += 1;
+              const shortSubj = (it.subject || 'Email').length > 34 ? (it.subject || '').slice(0, 32) + '...' : (it.subject || 'Email');
+              const replyBtn = registerReplyItem(it, it.title);
+              if (grp.isLowPriority) {
+                html += `
+                  <div style="padding:10px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:8px;font-size:13px;line-height:1.5;">
+                    ${it.subject ? `<div><strong>Subject:</strong> ${it.webLink ? `<a href="${escHtml(it.webLink)}" target="_blank" style="color:#2563eb;text-decoration:underline;">${escHtml(it.subject)}</a>` : escHtml(it.subject)}</div>` : ''}
+                    <div style="color:#334155;margin-top:3px;">${escHtml(it.summaryIntro)} ${it.webLink ? `<a href="${escHtml(it.webLink)}" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline;margin-left:4px;">[${escHtml(shortSubj)} | Outlook]</a>` : ''}</div>
+                  </div>`;
+                return;
+              }
+              html += `
+                <div style="padding:13px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:10px;font-size:13px;line-height:1.55;">
+                  <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:4px;">${itemCounter}. ${escHtml(it.title)}</div>
+                  ${it.from ? `<div><strong>From:</strong> ${escHtml(it.from)}</div>` : ''}
+                  ${it.received ? `<div><strong>Received:</strong> ${escHtml(it.received)}</div>` : ''}
+                  ${it.subject ? `<div><strong>Subject:</strong> ${it.webLink ? `<a href="${escHtml(it.webLink)}" target="_blank" style="color:#2563eb;text-decoration:underline;">${escHtml(it.subject)}</a>` : escHtml(it.subject)}</div>` : ''}
+                  ${it.summaryIntro ? `<div style="margin-top:6px;color:#1e293b;">${escHtml(it.summaryIntro)}</div>` : ''}
+                  ${(it.summaryBullets && it.summaryBullets.length) ? `<ul style="margin:6px 0 6px 20px;padding:0;color:#334155;">${it.summaryBullets.map((b) => `<li style="margin-bottom:3px;">${escHtml(b)}</li>`).join('')}</ul>` : ''}
+                  ${(it.actionBullets && it.actionBullets.length) ? `
+                    <div style="margin-top:6px;font-weight:700;color:#0f172a;">✅ ${escHtml(it.actionHeading || 'Recommended action:')}</div>
+                    <ul style="margin:4px 0 6px 20px;padding:0;color:#334155;">${it.actionBullets.map((b) => `<li style="margin-bottom:3px;">${escHtml(b)}</li>`).join('')}</ul>` : ''}
+                  ${it.actionInline ? `<div style="margin-top:6px;"><strong>✅ ${escHtml(it.actionHeading || 'Recommended action:')}</strong> ${escHtml(it.actionInline)}</div>` : ''}
+                  <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <div style="font-size:12.5px;font-weight:700;">
+                      Priority: ${prioDot(it.priority)} ${escHtml(it.priority)}
+                      ${it.webLink ? ` <a href="${escHtml(it.webLink)}" target="_blank" style="color:#2563eb;font-weight:500;text-decoration:underline;margin-left:6px;">[${escHtml(shortSubj)} | Outlook]</a>` : ''}
+                    </div>
+                    ${replyBtn}
+                  </div>
+                </div>`;
+            });
+            html += `</div>`;
           });
 
-          if (actionPlan.length) {
+          if (teamProg && teamProg.rows && teamProg.rows.length) {
+            const shortTp = (teamProg.subject || 'Daily Report').slice(0, 30);
             html += `
               <div style="margin-bottom:20px;">
-                <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-                  <span>✅</span><span>Recommended Action Plan</span>
+                <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:7px;">
+                  <span>🟢</span><span>3. Webtual Team Progress</span>
+                </div>
+                <div style="font-size:13px;color:#334155;margin-bottom:8px;">${escHtml(teamProg.intro)}</div>
+                <table class="fin-table" style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;background:#fff;margin-bottom:8px;">
+                  <thead>
+                    <tr style="background:#f8fafc;">
+                      <th style="width:22%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Team member</th>
+                      <th style="width:24%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Project</th>
+                      <th style="width:54%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Update</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${teamProg.rows.map((r) => `
+                      <tr>
+                        <td style="border:1px solid #e2e8f0;padding:8px 10px;font-weight:600;color:#2563eb;font-size:12.5px;">${escHtml(r.member)}</td>
+                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(r.project)}</td>
+                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(r.update)}</td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+                ${teamProg.observation ? `<div style="font-size:13px;color:#1e293b;"><strong>Management observation:</strong> ${escHtml(teamProg.observation)} ${teamProg.webLink ? `<a href="${escHtml(teamProg.webLink)}" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline;margin-left:4px;">[${escHtml(shortTp)} | Outlook]</a>` : ''}</div>` : ''}
+              </div>`;
+          }
+
+          if (actionList.length) {
+            html += `
+              <div style="margin-bottom:20px;border-top:1px solid #e2e8f0;padding-top:16px;">
+                <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:8px;display:flex;align-items:center;gap:7px;">
+                  <span>✅</span><span>Your Recommended Action List</span>
                 </div>
                 <table class="fin-table" style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;background:#fff;">
                   <thead>
                     <tr style="background:#f8fafc;">
                       <th style="width:18%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Priority</th>
-                      <th style="width:62%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Action</th>
-                      <th style="width:20%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Timeline</th>
+                      <th style="width:56%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Action</th>
+                      <th style="width:26%;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12.5px;color:#334155;">Suggested owner</th>
                     </tr>
                   </thead>
                   <tbody>
-                    ${actionPlan.map((a) => `
+                    ${actionList.map((a) => `
                       <tr>
                         <td style="border:1px solid #e2e8f0;padding:8px 10px;font-weight:600;color:#0f172a;font-size:12.5px;">${prioDot(a.priority)} ${escHtml(a.priority)}</td>
                         <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(a.action)}</td>
-                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(a.timeline)}</td>
+                        <td style="border:1px solid #e2e8f0;padding:8px 10px;color:#334155;font-size:12.5px;">${escHtml(a.owner)}</td>
                       </tr>`).join('')}
                   </tbody>
                 </table>
               </div>`;
           }
 
-          if (takeaways.length) {
+          if (recs && ((recs.items && recs.items.length) || recs.overall)) {
             html += `
               <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;">
-                <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
-                  <span>🎯</span><span>Executive Takeaway</span>
+                <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+                  <span>🎯</span><span>My recommendation for today</span>
                 </div>
-                <div style="font-size:13px;font-weight:600;color:#334155;margin-bottom:6px;">Your three main priorities are:</div>
-                <ol style="margin:0 0 0 18px;padding:0;color:#1e293b;font-size:13px;line-height:1.6;">
-                  ${takeaways.map((t) => `<li>${t.label ? `<strong>${escHtml(t.label)}:</strong> ` : ''}${escHtml(t.text)}</li>`).join('')}
-                </ol>
+                ${(recs.items && recs.items.length) ? `
+                  <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:6px;">Focus on these three items first:</div>
+                  <ol style="margin:0 0 8px 20px;padding:0;color:#1e293b;font-size:13px;line-height:1.6;">
+                    ${recs.items.map((t) => `<li>${t.title ? `<strong>${escHtml(t.title)}:</strong> ` : ''}${escHtml(t.text)}</li>`).join('')}
+                  </ol>` : ''}
+                ${recs.overall ? `<div style="font-size:13px;color:#1e293b;line-height:1.5;"><strong>Overall:</strong> ${escHtml(recs.overall)}</div>` : ''}
               </div>`;
           }
 

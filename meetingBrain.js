@@ -687,7 +687,7 @@ Rules:
       }
     }
 
-    if (this.isGemini) {
+    if (this.isGemini && this.genAI) {
       if (!this._modelCooldown) this._modelCooldown = new Map();
       const now = Date.now();
       const candidates = [this.modelName, 'gemini-3.1-flash-lite-preview']
@@ -815,13 +815,20 @@ Rules:
     return first.charAt(0).toUpperCase() + first.slice(1);
   }
 
-  _formatEmailBriefing(parsed, sourceEmails, mode, dateLabel, firstName) {
+  _formatEmailBriefing(parsed, sourceEmails, mode, dateLabel, firstName, range = 'today') {
     if (!parsed || typeof parsed !== 'object') return null;
+    const priorityGroups = Array.isArray(parsed.priorityGroups) ? parsed.priorityGroups : [];
+    const teamProgress = parsed.teamProgress && Array.isArray(parsed.teamProgress.rows) && parsed.teamProgress.rows.length
+      ? parsed.teamProgress
+      : null;
+    const actionList = Array.isArray(parsed.actionList) ? parsed.actionList : [];
+    const recommendations = parsed.recommendations && typeof parsed.recommendations === 'object' ? parsed.recommendations : null;
+
     const hasContent =
-      (Array.isArray(parsed.highPriorityRows) && parsed.highPriorityRows.length) ||
-      (Array.isArray(parsed.financialRows) && parsed.financialRows.length) ||
-      (Array.isArray(parsed.bulletSections) && parsed.bulletSections.length) ||
-      (Array.isArray(parsed.actionPlan) && parsed.actionPlan.length);
+      priorityGroups.some((g) => Array.isArray(g.items) && g.items.length) ||
+      Boolean(teamProgress) ||
+      actionList.length > 0 ||
+      Boolean(recommendations && Array.isArray(recommendations.items) && recommendations.items.length);
     if (!hasContent) return null;
 
     const linkOf = (idx) => (Number.isInteger(idx) && sourceEmails[idx]?.webLink) ? sourceEmails[idx].webLink : '';
@@ -833,145 +840,197 @@ Rules:
         fromName: m.fromName || '',
         fromEmail: m.fromEmail || '',
         subject: m.subject || '',
+        receivedLabel: m.receivedLabel || '',
         snippet: m.bodyText || m.preview || '',
       };
     };
 
     return {
       mode,
+      range,
       dateLabel,
-      greeting: `${firstName}, here is your email summary based on the messages reviewed today.`,
-      highPriorityRows: (parsed.highPriorityRows || []).map((r) => ({
-        topic: r.topic || '',
-        summary: r.summary || '',
-        action: r.action || '',
-        webLink: linkOf(r.idx),
-        ...metaOf(r.idx),
-      })).filter((r) => r.topic || r.summary),
-      financialRows: (parsed.financialRows || []).map((r) => ({
-        client: r.client || '',
-        status: r.status || '',
-        action: r.action || '',
-        webLink: linkOf(r.idx),
-        ...metaOf(r.idx),
-      })).filter((r) => r.client || r.status),
-      bulletSections: (parsed.bulletSections || []).map((sec) => ({
-        emoji: sec.emoji || '📌',
-        heading: sec.heading || 'Updates',
-        bullets: (sec.bullets || []).map((b) => ({
-          label: b.label || '',
-          text: b.text || '',
-          webLink: linkOf(b.idx),
-        })).filter((b) => b.text),
-      })).filter((s) => s.bullets.length),
-      actionPlan: (parsed.actionPlan || []).map((a) => ({
+      greeting: parsed.greeting || `Hi ${firstName},\nHere is your Outlook email summary ${range === '7d' ? 'for the last 7 days' : 'for today'}, focusing on important client communications, project updates, pending actions, and follow-ups.`,
+      confidentialNote: parsed.confidentialNote || 'As requested, confidential invoice amounts and financial figures are excluded.',
+      priorityGroups: priorityGroups.map((g) => ({
+        emoji: g.emoji || '🔴',
+        heading: g.heading || 'High Priority: Client Requests & Follow-ups',
+        isLowPriority: /low/i.test(g.heading || ''),
+        items: (g.items || []).map((it) => {
+          const meta = metaOf(it.idx);
+          return {
+            title: it.title || meta.subject || 'Update',
+            from: it.from || meta.fromName || '',
+            received: it.received || meta.receivedLabel || '',
+            subject: it.subject || meta.subject || '',
+            summaryIntro: it.summaryIntro || '',
+            summaryBullets: Array.isArray(it.summaryBullets) ? it.summaryBullets.filter(Boolean) : [],
+            actionHeading: it.actionHeading || 'Recommended action:',
+            actionBullets: Array.isArray(it.actionBullets) ? it.actionBullets.filter(Boolean) : [],
+            actionInline: it.actionInline || '',
+            priority: it.priority || 'High',
+            webLink: linkOf(it.idx),
+            ...meta,
+          };
+        }).filter((it) => it.title || it.summaryIntro || it.summaryBullets.length),
+      })).filter((g) => g.items.length),
+      teamProgress: teamProgress ? {
+        intro: teamProgress.intro || 'The daily employee report received covers recent project progress.',
+        rows: teamProgress.rows.map((r) => ({
+          member: r.member || '',
+          project: r.project || '',
+          update: r.update || '',
+        })).filter((r) => r.member || r.update),
+        observation: teamProgress.observation || '',
+        webLink: linkOf(teamProgress.idx),
+        subject: Number.isInteger(teamProgress.idx) ? (sourceEmails[teamProgress.idx]?.subject || '') : '',
+      } : null,
+      actionList: actionList.map((a) => ({
         priority: a.priority || 'Medium',
         action: a.action || '',
-        timeline: a.timeline || 'This week',
+        owner: a.owner || firstName,
       })).filter((a) => a.action),
-      takeawayPriorities: (parsed.takeawayPriorities || []).slice(0, 3).map((t) => ({
-        label: t.label || '',
-        text: t.text || '',
-      })).filter((t) => t.text),
+      recommendations: recommendations ? {
+        items: (Array.isArray(recommendations.items) ? recommendations.items : []).slice(0, 3).map((r) => ({
+          title: r.title || '',
+          text: r.text || '',
+        })).filter((r) => r.title || r.text),
+        overall: recommendations.overall || '',
+      } : null,
       sections: [],
       items: [],
     };
   }
 
-  async summarizeImportantEmails(userEmail, userName = '') {
+  async summarizeImportantEmails(userEmail, userName = '', range = 'today') {
     const firstName = this._getFirstName(userName, userEmail);
-    const { mode, emails } = await graphService.getRecentEmails(userEmail, 20);
+    const { mode, emails } = await graphService.getRecentEmails(userEmail, 30);
     const dateLabel = new Date().toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }) + ' | As of ' + new Date().toLocaleTimeString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    }) + ' IST';
+    }) + ' | Webtual Technologies';
 
     if (!emails.length) {
-      return { mode, dateLabel, topPriorities: [], sections: [], items: [] };
+      return { mode, range, dateLabel, priorityGroups: [], actionList: [], sections: [], items: [] };
     }
 
+    const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const todayEmails = emails.filter((e) => e.isToday);
-    const sourceEmails = (todayEmails.length >= 2 ? todayEmails : emails).slice(0, 15);
+    let sourceEmails;
+    let effectiveRange = range;
+    if (range === '7d') {
+      const weekEmails = emails.filter((e) => new Date(e.receivedAt).getTime() >= sevenDaysAgoMs);
+      sourceEmails = (weekEmails.length ? weekEmails : emails).slice(0, 25);
+    } else {
+      if (todayEmails.length >= 2) {
+        sourceEmails = todayEmails.slice(0, 20);
+      } else {
+        sourceEmails = emails.slice(0, 15);
+        effectiveRange = 'recent';
+      }
+    }
+
     const compact = sourceEmails.map((e, i) => ({
       idx: i,
       from: `${e.fromName} <${e.fromEmail}>`,
       subject: e.subject,
       time: e.receivedLabel,
       importance: e.importance,
+      isRead: e.isRead,
       body: e.bodyText || e.preview,
     }));
-    const emailPrompt = `You are Microsoft Copilot creating an executive "Your Daily Email Summary" from the user's Outlook emails.
-Return ONLY valid JSON (no markdown fences) matching this exact Microsoft Copilot Daily Briefing structure:
+    const emailPrompt = `You are Microsoft Copilot creating an executive "Your Daily Email Summary" for ${firstName} at Webtual Technologies.
+Time scope: ${effectiveRange === '7d' ? 'Last 7 Days' : effectiveRange === 'today' ? 'Today' : 'Recent Inbox Messages'}.
+Return ONLY valid JSON (no markdown fences) matching this exact Microsoft Copilot Daily Email Summary structure:
 {
-  "highPriorityRows": [
+  "greeting": "Hi ${firstName},\\nHere is your Outlook email summary ${effectiveRange === '7d' ? 'for the last 7 days' : 'for today'}, focusing on important client communications, project updates, pending actions, and follow-ups.",
+  "confidentialNote": "As requested, confidential invoice amounts and financial figures are excluded.",
+  "priorityGroups": [
     {
-      "idx": 0,
-      "topic": "Short 2-4 word topic",
-      "summary": "Crisp 1-sentence summary of what arrived",
-      "action": "Specific recommended action"
-    }
-  ],
-  "financialRows": [
-    {
-      "idx": 1,
-      "client": "Client / Company / Source name",
-      "status": "e.g. Invoice issued / Credit available / Payslip issued",
-      "action": "e.g. Activate credit before deadline / Review payslip"
-    }
-  ],
-  "bulletSections": [
-    {
-      "emoji": "🤝",
-      "heading": "Business & Client Updates",
-      "bullets": [
+      "emoji": "🔴",
+      "heading": "1. High Priority: Client Requests & Follow-ups",
+      "items": [
         {
-          "idx": 2,
-          "label": "Short Bold Lead",
-          "text": "1 crisp sentence summarizing the email"
+          "idx": 0,
+          "title": "Short numbered-style topic e.g. Client Name: Short Topic",
+          "from": "Sender Name",
+          "received": "10:45 AM",
+          "subject": "Exact email subject",
+          "summaryIntro": "1-2 crisp sentences explaining who requested what.",
+          "summaryBullets": ["Concise key detail bullet 1", "Key detail bullet 2"],
+          "actionHeading": "Recommended action:",
+          "actionBullets": ["Specific action step 1", "Specific action step 2"],
+          "actionInline": "",
+          "priority": "High"
         }
       ]
     },
     {
-      "emoji": "👥",
-      "heading": "HR and Internal Updates",
-      "bullets": [
+      "emoji": "🟠",
+      "heading": "2. Important Technical Notifications",
+      "items": [
         {
-          "idx": 3,
-          "label": "Short Bold Category",
-          "text": "1 crisp sentence summarizing internal/leave/HR updates"
+          "idx": 1,
+          "title": "Short technical topic e.g. AWS / Microsoft Update",
+          "from": "Sender Name",
+          "received": "2:37 PM",
+          "subject": "Exact email subject",
+          "summaryIntro": "1-2 crisp sentences summarizing the notification and deadline if any.",
+          "summaryBullets": ["Step or impact bullet 1"],
+          "actionHeading": "Recommended action:",
+          "actionBullets": [],
+          "actionInline": "Single concise action sentence if short.",
+          "priority": "Medium"
+        }
+      ]
+    },
+    {
+      "emoji": "⚪",
+      "heading": "4. Low-Priority Email",
+      "items": [
+        {
+          "idx": 2,
+          "title": "Low priority subject",
+          "from": "Sender",
+          "received": "9:00 AM",
+          "subject": "Exact email subject",
+          "summaryIntro": "1-2 crisp sentences. No immediate action is required.",
+          "summaryBullets": [],
+          "actionHeading": "",
+          "actionBullets": [],
+          "actionInline": "",
+          "priority": "Low"
         }
       ]
     }
   ],
-  "actionPlan": [
-    {
-      "priority": "High",
-      "action": "Short clear action item",
-      "timeline": "Today"
-    }
+  "teamProgress": {
+    "idx": 3,
+    "intro": "The daily employee report received covers recent work updates.",
+    "rows": [
+      { "member": "Employee Name", "project": "Project Name", "update": "Concise 1-line progress update" }
+    ],
+    "observation": "1-sentence management observation."
+  },
+  "actionList": [
+    { "priority": "High", "action": "Short clear action", "owner": "${firstName}" }
   ],
-  "takeawayPriorities": [
-    {
-      "label": "Short Category",
-      "text": "1 crisp priority takeaway sentence"
-    }
-  ]
+  "recommendations": {
+    "items": [
+      { "title": "Short Focus Item Title", "text": "Why this matters today." }
+    ],
+    "overall": "1-2 sentence overall executive summary of today's inbox."
+  }
 }
 Rules:
-- Populate "highPriorityRows" with 2 to 5 urgent/important items.
-- Populate "financialRows" ONLY if there are invoice, payment, credit, payroll, or financial emails (otherwise []).
-- Group remaining relevant emails into 1 to 3 "bulletSections" (e.g. Business Opportunities, HR and Internal Updates, Product & Security Updates). Omit empty sections.
-- "actionPlan" must have 3 to 6 rows sorted High -> Medium -> Normal, with priority strictly one of "High", "Medium", "Normal" and timeline like "Today", "Tomorrow", or "This week".
-- "takeawayPriorities" must have up to 3 items.
-- Use ONLY real facts from the emails below; never invent details.
+- ALWAYS categorize the emails from the Emails list into the appropriate "priorityGroups" (e.g. High Priority: Client/HR/Action Required, Important Technical Notifications, or Low-Priority Email) so "priorityGroups" is NEVER empty when Emails has items. Omit only genuinely empty groups.
+- Only include "teamProgress" (with real rows) if an actual employee/team progress report email exists in the Emails list; otherwise set "teamProgress": null.
+- Exclude confidential invoice amounts / exact financial numbers.
+- ALWAYS populate "actionList" with 2 to 6 items sorted High -> Medium -> Normal, with priority strictly "High", "Medium", or "Normal".
+- "recommendations.items" should have up to 3 top focus items.
+- Use ONLY real facts from the Emails JSON below; never invent names, projects, or emails.
 
 Emails:
 ${JSON.stringify(compact)}`;
@@ -983,26 +1042,26 @@ ${JSON.stringify(compact)}`;
             { role: 'system', content: 'You are Microsoft Copilot executive email briefing AI. Return ONLY valid JSON.' },
             { role: 'user', content: emailPrompt },
           ],
-          { response_format: { type: 'json_object' }, timeout: 15000 }
+          { response_format: { type: 'json_object' }, timeout: 20000 }
         );
         const raw = (msg?.content || '').replace(/```json|```/gi, '').trim();
-        const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel, firstName);
+        const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel, firstName, range);
         if (formatted) return formatted;
       } catch (err) {
         console.warn(`Azure OpenAI Email briefing failed:`, err.response?.data || err.message);
       }
     }
 
-    if (this.isGemini) {
+    if (this.isGemini && this.genAI) {
       for (const modelName of [this.modelName, 'gemini-3.1-flash-lite-preview']) {
         try {
           const model = this.genAI.getGenerativeModel({ model: modelName });
           const result = await Promise.race([
             model.generateContent(emailPrompt),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 10000)),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini timeout')), 12000)),
           ]);
           const raw = (result.response.text() || '').replace(/```json|```/gi, '').trim();
-          const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel, firstName);
+          const formatted = this._formatEmailBriefing(JSON.parse(raw), sourceEmails, mode, dateLabel, firstName, range);
           if (formatted) return formatted;
         } catch (err) {
           console.warn(`Email briefing [${modelName}] failed:`, err.message);
