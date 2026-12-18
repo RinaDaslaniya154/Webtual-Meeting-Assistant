@@ -91,7 +91,7 @@ class MeetingBrain {
           },
           {
             name: 'check_employee_schedule',
-            description: 'Check a specific employee meetings and busy times for today, tomorrow, or a YYYY-MM-DD date.',
+            description: 'Check a specific employee meeting list/titles for today, tomorrow, or a YYYY-MM-DD date. Use ONLY when user explicitly asks for their meetings or meeting subjects/details — NEVER use for "availability", "free slots", or "free time" (use find_common_free_slots for those).',
             parameters: {
               type: 'OBJECT',
               properties: {
@@ -103,7 +103,7 @@ class MeetingBrain {
           },
           {
             name: 'find_common_free_slots',
-            description: 'Find common free time slots for one or more employees, or for the logged-in user themselves when they ask for their own free slots ("for me", "for mine", "my free slots", "when am I free").',
+            description: 'ALWAYS use this whenever the user asks for availability, free slots, or free time — whether for a SINGLE employee (e.g. "availability of Ankit", "free slot of Ankit Shah"), multiple employees ("Rina and Ankit"), or the logged-in user ("for me", "my free slots").',
             parameters: {
               type: 'OBJECT',
               properties: {
