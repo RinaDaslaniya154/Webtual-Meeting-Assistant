@@ -2524,12 +2524,9 @@
 
         const prioDot = (p) => /high/i.test(p) ? '🔴' : /medium/i.test(p) ? '🟠' : (/low/i.test(p) ? '⚪' : '🟢');
         const rangeToggleHtml = `
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:inline-flex;background:#f1f5f9;padding:3px;border-radius:10px;border:1px solid #e2e8f0;">
-              <button type="button" onclick="setEmailSummaryRange('today')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === 'today' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === 'today' ? '#fff' : '#475569'};">Today (24h)</button>
-              <button type="button" onclick="setEmailSummaryRange('7d')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === '7d' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === '7d' ? '#fff' : '#475569'};">Last 7 Days</button>
-            </div>
-            <button type="button" onclick="loadEmailSummary()" style="padding:6px 11px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12px;font-weight:600;cursor:pointer;">↻ Refresh</button>
+          <div style="display:inline-flex;background:#f1f5f9;padding:3px;border-radius:10px;border:1px solid #e2e8f0;">
+            <button type="button" onclick="setEmailSummaryRange('today')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === 'today' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === 'today' ? '#fff' : '#475569'};">Today (24h)</button>
+            <button type="button" onclick="setEmailSummaryRange('7d')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === '7d' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === '7d' ? '#fff' : '#475569'};">Last 7 Days</button>
           </div>`;
 
         if (prioGroups.length || teamProg || actionList.length) {
@@ -2566,11 +2563,16 @@
               ${data.confidentialNote ? `<div style="font-size:12.5px;color:#475569;font-style:italic;margin-bottom:18px;">${escHtml(data.confidentialNote)}</div>` : '<div style="margin-bottom:14px;"></div>'}`;
 
           let itemCounter = 0;
-          prioGroups.forEach((grp) => {
+          let sectionCounter = 0;
+          const nonLowGroups = prioGroups.filter((g) => !g.isLowPriority);
+          const lowGroups = prioGroups.filter((g) => g.isLowPriority);
+          const renderGroup = (grp) => {
+            sectionCounter += 1;
+            const cleanHeading = String(grp.heading || '').replace(/^\d+\.\s*/, '');
             html += `
               <div style="margin-bottom:20px;">
                 <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;gap:7px;">
-                  <span>${escHtml(grp.emoji)}</span><span>${escHtml(grp.heading)}</span>
+                  <span>${escHtml(grp.emoji)}</span><span>${sectionCounter}. ${escHtml(cleanHeading)}</span>
                 </div>`;
             grp.items.forEach((it) => {
               itemCounter += 1;
@@ -2606,14 +2608,16 @@
                 </div>`;
             });
             html += `</div>`;
-          });
+          };
+          nonLowGroups.forEach(renderGroup);
 
           if (teamProg && teamProg.rows && teamProg.rows.length) {
+            sectionCounter += 1;
             const shortTp = (teamProg.subject || 'Daily Report').slice(0, 30);
             html += `
               <div style="margin-bottom:20px;">
                 <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:7px;">
-                  <span>🟢</span><span>3. Webtual Team Progress</span>
+                  <span>🟢</span><span>${sectionCounter}. Webtual Team Progress</span>
                 </div>
                 <div style="font-size:13px;color:#334155;margin-bottom:8px;">${escHtml(teamProg.intro)}</div>
                 <table class="fin-table" style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;background:#fff;margin-bottom:8px;">
@@ -2636,6 +2640,7 @@
                 ${teamProg.observation ? `<div style="font-size:13px;color:#1e293b;"><strong>Management observation:</strong> ${escHtml(teamProg.observation)} ${teamProg.webLink ? `<a href="${escHtml(teamProg.webLink)}" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline;margin-left:4px;">[${escHtml(shortTp)} | Outlook]</a>` : ''}</div>` : ''}
               </div>`;
           }
+          lowGroups.forEach(renderGroup);
 
           if (actionList.length) {
             html += `
