@@ -2,11 +2,15 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
+const multer = require('multer');
 const { ConfidentialClientApplication } = require('@azure/msal-node');
 require('dotenv').config();
 
 const graphService = require('./graphService');
 const meetingBrain = require('./meetingBrain');
+const excelAnalyzer = require('./excelAnalyzer');
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -307,6 +311,29 @@ app.post('/api/meeting-prep', async (req, res) => {
       bodyPreview: bodyPreview || '',
     });
     res.json({ success: true, ...prep });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/excel-analyze', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ success: false, error: 'Please upload an Excel (.xlsx, .xls) or CSV file.' });
+    }
+    const requestedSheet = req.body?.sheetName || '';
+    const analysis = await excelAnalyzer.analyzeBuffer(req.file.buffer, req.file.originalname, requestedSheet);
+    res.json({ success: true, ...analysis });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/excel-ask', async (req, res) => {
+  try {
+    const { question, fileName, activeSheet, columns, rawStats, sampleRows } = req.body || {};
+    const answer = await excelAnalyzer.answerQuestion({ question, fileName, activeSheet, columns, rawStats, sampleRows });
+    res.json({ success: true, answer });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

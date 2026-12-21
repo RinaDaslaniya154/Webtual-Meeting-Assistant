@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://res.cdn.office.net/teams-js/2.22.0/js/MicrosoftTeams.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #ffffff;
@@ -1869,6 +1870,7 @@
         <button class="nav-tab" onclick="switchTab('capabilities', this)">Capabilities</button>
         <button class="nav-tab" onclick="switchTab('about', this)">About</button>
         <button class="nav-tab" onclick="switchTab('email-summary', this)">Email Summary</button>
+        <button class="nav-tab" onclick="switchTab('excel', this)">Excel Analytics</button>
       </nav>
     </div>
 
@@ -1966,6 +1968,11 @@
             onclick="switchTab('chat', document.querySelectorAll('.nav-tab')[0]); ask('Team availability today')">
             <span class="try-ico">📊</span> Team availability today
           </button>
+          <button class="try-btn" onclick="triggerExcelUpload()"
+            style="border-color:#c7d2fe;background:#eef2ff;color:#3730a3;font-weight:600;">
+            <span class="try-ico">📈</span> Upload Excel &amp; Analyze
+          </button>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelFileChange(this)" />
         </div>
       </div>
     </aside>
@@ -2293,6 +2300,31 @@
           </div>
         </div>
       </section>
+
+      <!-- Excel Analytics Tab -->
+      <section id="tab-excel" class="tab-pane">
+        <div class="email-wrap" style="max-width:1100px;">
+          <div class="email-head" style="margin-bottom:14px;">
+            <div>
+              <div class="info-h" style="margin-bottom:2px;">📈 Excel AI Analytics &amp; Reports</div>
+              <p class="info-p" style="margin-bottom:0;">Upload any <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> file to generate KPI cards, interactive graphs, and AI executive reports.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="excelSheetSelect" onchange="reanalyzeExcelSheet(this.value)" style="display:none;padding:7px 10px;border-radius:9px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:600;background:#fff;"></select>
+              <button class="btn-primary" onclick="triggerExcelUpload()">📤 Upload Excel File</button>
+              <button class="btn-outline" id="excelPrintBtn" onclick="window.print()" style="display:none;">🖨️ Print / PDF</button>
+            </div>
+          </div>
+          <div id="excelResultArea">
+            <div class="cap-card" style="text-align:center;padding:38px 20px;border:2px dashed #cbd5e1;background:#f8fafc;">
+              <div style="font-size:34px;margin-bottom:8px;">📊</div>
+              <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:4px;">Upload an Excel or CSV file to start</div>
+              <div style="font-size:12.5px;color:#64748b;margin-bottom:14px;">Get instant KPI summary cards, interactive Bar / Doughnut / Line charts, AI insights, and Q&amp;A.</div>
+              <button class="btn-primary" onclick="triggerExcelUpload()">📤 Choose Excel File (.xlsx / .csv)</button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -2447,7 +2479,7 @@
     function switchTab(name, btn) {
       document.querySelectorAll('.nav-tab').forEach((t) => t.classList.remove('active'));
       document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
-      const tabMap = { chat: 0, capabilities: 1, about: 2, 'email-summary': 3 };
+      const tabMap = { chat: 0, capabilities: 1, about: 2, 'email-summary': 3, excel: 4 };
       const targetBtn = btn || document.querySelectorAll('.nav-tab')[tabMap[name] ?? 0];
       if (targetBtn) targetBtn.classList.add('active');
       const pane = document.getElementById('tab-' + name);
@@ -3917,6 +3949,195 @@
         sendBtn.disabled = false;
         regenBtn.disabled = false;
         sendBtn.textContent = '📧 Send Email';
+      }
+    }
+
+    let _excelLastFile = null;
+    let _excelAnalysis = null;
+    let _excelChartInstances = [];
+
+    function destroyExcelCharts() {
+      _excelChartInstances.forEach((c) => { try { c.destroy(); } catch (_) {} });
+      _excelChartInstances = [];
+    }
+
+    function triggerExcelUpload() {
+      const inp = document.getElementById('excelFileInput');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    async function handleExcelFileChange(inp) {
+      const file = inp?.files?.[0];
+      if (!file) return;
+      _excelLastFile = file;
+      switchTab('excel');
+      await uploadAndAnalyzeExcel(file, '');
+    }
+
+    async function reanalyzeExcelSheet(sheetName) {
+      if (!_excelLastFile) return;
+      await uploadAndAnalyzeExcel(_excelLastFile, sheetName);
+    }
+
+    async function uploadAndAnalyzeExcel(file, sheetName = '') {
+      const box = document.getElementById('excelResultArea');
+      box.innerHTML = `<div class="email-loading"><span class="spinner"></span><span>Analyzing <strong>${escHtml(file.name)}</strong> with AI...</span></div>`;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        if (sheetName) fd.append('sheetName', sheetName);
+        const res = await fetch('/api/excel-analyze', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!data.success) {
+          box.innerHTML = `<div class="cap-card" style="border-color:#fecaca;color:#b91c1c;">⚠️ ${escHtml(data.error || 'Could not analyze Excel file')}</div>`;
+          return;
+        }
+        _excelAnalysis = data;
+        const sheetSel = document.getElementById('excelSheetSelect');
+        if (sheetSel && Array.isArray(data.sheets) && data.sheets.length > 1) {
+          sheetSel.innerHTML = data.sheets.map((s) => `<option value="${escHtml(s)}" ${s === data.activeSheet ? 'selected' : ''}>Sheet: ${escHtml(s)}</option>`).join('');
+          sheetSel.style.display = 'inline-block';
+        } else if (sheetSel) {
+          sheetSel.style.display = 'none';
+        }
+        const printBtn = document.getElementById('excelPrintBtn');
+        if (printBtn) printBtn.style.display = 'inline-flex';
+        renderExcelDashboard(data);
+      } catch (err) {
+        box.innerHTML = `<div class="cap-card" style="border-color:#fecaca;color:#b91c1c;">⚠️ Error: ${escHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderExcelDashboard(data) {
+      destroyExcelCharts();
+      const box = document.getElementById('excelResultArea');
+      const toneMap = {
+        indigo: 'background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-color:#c7d2fe;color:#3730a3;',
+        emerald: 'background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-color:#a7f3d0;color:#065f46;',
+        amber: 'background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fde68a;color:#92400e;',
+        blue: 'background:linear-gradient(135deg,#eff6ff,#dbeafe);border-color:#bfdbfe;color:#1e40af;',
+      };
+      const kpisHtml = (data.kpis || []).map((k) => `
+        <div style="padding:14px 16px;border-radius:14px;border:1px solid;${toneMap[k.tone] || toneMap.indigo}">
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;opacity:0.85;">${escHtml(k.label)}</div>
+          <div style="font-size:22px;font-weight:800;margin:4px 0 2px;">${escHtml(k.value)}</div>
+          <div style="font-size:11.5px;opacity:0.85;">${escHtml(k.sub || '')}</div>
+        </div>`).join('');
+
+      const charts = data.charts || [];
+      const chartsHtml = charts.length
+        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:18px;">
+            ${charts.map((c, i) => `
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;">
+                <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:10px;">${escHtml(c.title)}</div>
+                <div style="position:relative;height:220px;"><canvas id="excelChart-${i}"></canvas></div>
+              </div>`).join('')}
+           </div>`
+        : '';
+
+      const cols = data.columns || [];
+      const previewRows = data.previewRows || [];
+      const tableHtml = (cols.length && previewRows.length)
+        ? `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;margin-top:16px;overflow-x:auto;">
+             <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:8px;">📋 Data Preview (First ${previewRows.length} of ${data.rowCount} rows)</div>
+             <table style="width:100%;border-collapse:collapse;font-size:12px;">
+               <thead><tr style="background:#f8fafc;">${cols.map((c) => `<th style="border:1px solid #e2e8f0;padding:7px 9px;text-align:left;color:#334155;">${escHtml(c)}</th>`).join('')}</tr></thead>
+               <tbody>${previewRows.map((r) => `<tr>${cols.map((c) => `<td style="border:1px solid #e2e8f0;padding:6px 9px;color:#475569;white-space:nowrap;">${escHtml(r[c])}</td>`).join('')}</tr>`).join('')}</tbody>
+             </table>
+           </div>`
+        : '';
+
+      box.innerHTML = `
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px 20px;margin-bottom:16px;box-shadow:0 4px 14px rgba(15,23,42,0.04);">
+          <div style="font-size:17px;font-weight:700;color:#0f172a;margin-bottom:2px;">${escHtml(data.title || data.fileName)}</div>
+          <div style="font-size:12px;color:#64748b;margin-bottom:14px;">File: <strong>${escHtml(data.fileName)}</strong> • Sheet: <strong>${escHtml(data.activeSheet)}</strong> • ${data.rowCount} rows × ${data.colCount} columns</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;">${kpisHtml}</div>
+        </div>
+        ${chartsHtml}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;">
+            <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:8px;">📌 AI Executive Report &amp; Insights</div>
+            <ul style="margin:0 0 10px 18px;padding:0;color:#334155;font-size:13px;line-height:1.55;">
+              ${(data.insights || []).map((t) => `<li style="margin-bottom:4px;">${escHtml(t)}</li>`).join('')}
+            </ul>
+            ${(data.recommendations && data.recommendations.length) ? `
+              <div style="font-size:13px;font-weight:700;color:#0f172a;margin:10px 0 4px;">💡 Recommendations:</div>
+              <ul style="margin:0 0 0 18px;padding:0;color:#334155;font-size:12.5px;line-height:1.5;">
+                ${data.recommendations.map((t) => `<li style="margin-bottom:3px;">${escHtml(t)}</li>`).join('')}
+              </ul>` : ''}
+          </div>
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;">
+            <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-bottom:8px;">💬 Ask AI About This Excel</div>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <input type="text" id="excelAskInput" placeholder="e.g. Which category has the highest total?" onkeydown="if(event.key==='Enter') askExcelQuestion()" style="flex:1;padding:8px 11px;border-radius:9px;border:1px solid #cbd5e1;font-family:inherit;font-size:12.5px;outline:none;" />
+              <button type="button" class="btn-primary" onclick="askExcelQuestion()">Ask</button>
+            </div>
+            <div id="excelAskAnswer" style="flex:1;min-height:90px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#334155;line-height:1.55;">Ask any question about your uploaded sheet and get instant AI answers.</div>
+          </div>
+        </div>
+        ${tableHtml}
+      `;
+
+      if (window.Chart && charts.length) {
+        const palette = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#8b5cf6', '#14b8a6', '#f97316'];
+        charts.forEach((c, i) => {
+          const canvas = document.getElementById(`excelChart-${i}`);
+          if (!canvas) return;
+          const isPie = c.type === 'doughnut' || c.type === 'pie';
+          const isLine = c.type === 'line';
+          const inst = new Chart(canvas.getContext('2d'), {
+            type: c.type,
+            data: {
+              labels: c.labels,
+              datasets: [{
+                label: c.valueLabel || 'Value',
+                data: c.values,
+                backgroundColor: isPie ? palette.slice(0, c.labels.length) : (isLine ? 'rgba(79,70,229,0.14)' : '#4f46e5'),
+                borderColor: isPie ? '#ffffff' : '#4f46e5',
+                borderWidth: isPie ? 2 : 2,
+                borderRadius: c.type === 'bar' ? 6 : 0,
+                fill: isLine,
+                tension: 0.3,
+              }],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: isPie, position: 'bottom' } },
+              scales: isPie ? {} : { y: { beginAtZero: true } },
+            },
+          });
+          _excelChartInstances.push(inst);
+        });
+      }
+    }
+
+    async function askExcelQuestion() {
+      const inp = document.getElementById('excelAskInput');
+      const out = document.getElementById('excelAskAnswer');
+      const q = (inp?.value || '').trim();
+      if (!q || !_excelAnalysis) return;
+      out.innerHTML = '<span style="color:#64748b;">⏳ Analyzing...</span>';
+      try {
+        const res = await fetch('/api/excel-ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: q,
+            fileName: _excelAnalysis.fileName,
+            activeSheet: _excelAnalysis.activeSheet,
+            columns: _excelAnalysis.columns,
+            rawStats: _excelAnalysis.rawStats,
+            sampleRows: _excelAnalysis.previewRows,
+          }),
+        });
+        const data = await res.json();
+        out.innerHTML = data.success ? formatMd(data.answer) : `⚠️ ${escHtml(data.error || 'Error')}`;
+      } catch (err) {
+        out.innerHTML = `⚠️ ${escHtml(err.message)}`;
       }
     }
   </script>
