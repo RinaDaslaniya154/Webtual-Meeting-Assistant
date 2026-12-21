@@ -267,7 +267,7 @@ class GraphService {
     }
 
     const all = [];
-    let nextUrl = `https://graph.microsoft.com/v1.0/users?$select=id,displayName,mail,userPrincipalName,jobTitle&$top=999`;
+    let nextUrl = `https://graph.microsoft.com/v1.0/users?$select=id,displayName,mail,userPrincipalName,jobTitle,userType&$top=999`;
     while (nextUrl) {
       const res = await axios.get(nextUrl, { headers });
       for (const u of res.data.value || []) {
@@ -275,10 +275,12 @@ class GraphService {
           displayName: u.displayName,
           mail: u.mail || u.userPrincipalName,
           jobTitle: u.jobTitle || 'Employee',
+          isInternal: u.userType !== 'Guest' && !String(u.userPrincipalName || '').includes('#EXT#'),
         });
       }
       nextUrl = res.data['@odata.nextLink'] || null;
     }
+    all.sort((a, b) => Number(b.isInternal) - Number(a.isInternal));
     this._userCache = all;
     this._userCacheAt = Date.now();
     return all;
@@ -331,11 +333,19 @@ class GraphService {
         continue;
       }
       const pClean = this._phoneticNorm(clean);
+      const orgDomain = (String(this.defaultOrganizer || '').split('@')[1] || '').toLowerCase();
+      const isSameDomain = (u) => u.isInternal !== false && (!orgDomain || String(u.mail || '').toLowerCase().endsWith(`@${orgDomain}`));
+      const isInt = (u) => u.isInternal !== false;
+      const findBest = (pred) =>
+        allUsers.find((u) => isSameDomain(u) && pred(u)) ||
+        allUsers.find((u) => isInt(u) && pred(u)) ||
+        allUsers.find(pred);
       let match =
-        allUsers.find((u) => (u.displayName || '').toLowerCase() === clean) ||
-        allUsers.find((u) => (u.displayName || '').toLowerCase().includes(clean)) ||
-        allUsers.find((u) => (u.mail || '').toLowerCase().split('@')[0].includes(clean)) ||
-        allUsers.find((u) => this._phoneticNorm(u.displayName).includes(pClean));
+        findBest((u) => (u.displayName || '').toLowerCase() === clean) ||
+        findBest((u) => (u.displayName || '').toLowerCase().startsWith(`${clean} `)) ||
+        findBest((u) => (u.displayName || '').toLowerCase().includes(clean)) ||
+        findBest((u) => (u.mail || '').toLowerCase().split('@')[0].includes(clean)) ||
+        findBest((u) => this._phoneticNorm(u.displayName).includes(pClean));
 
       if (!match && clean.length >= 4) {
         let bestDist = 4;
