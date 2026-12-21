@@ -241,6 +241,7 @@ app.post('/api/chat-stream', async (req, res) => {
       reply: result?.reply || '',
       cards: result?.cards || null,
       slots: result?.slots || null,
+      teamAvailability: result?.teamAvailability || null,
     });
     res.end();
   } catch (err) {

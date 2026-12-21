@@ -2266,7 +2266,8 @@
             <div class="cap-desc" style="line-height:1.7;">
               • <strong>Version:</strong> 1.0.3<br>
               • <strong>AI Engine:</strong> Azure OpenAI (Tool Calling, Email Briefing &amp; Pre-Meeting Prep)<br>
-              • <strong>Integration:</strong> Microsoft Graph v1.0 (Calendars, Schedule, Users, OnlineMeetings, Mail)<br>
+              • <strong>Integration:</strong> Microsoft Graph v1.0 (Calendars, Schedule, Users, OnlineMeetings,
+              Mail)<br>
               • <strong>Timezone:</strong> Dynamic Multi-Timezone (IST, CST, PST, Global) + Live Outlook Working Hours
             </div>
           </div>
@@ -2856,7 +2857,59 @@
       }
     }
 
-    function renderAssistantContent(bubble, reply, cards, slots) {
+    const teamAvailGroups = {};
+    let teamAvailSeq = 0;
+
+    function filterTeamAvail(tid, filterKey, searchVal) {
+      const g = teamAvailGroups[tid];
+      if (!g) return;
+      if (filterKey !== null && filterKey !== undefined) g.filter = filterKey;
+      if (searchVal !== null && searchVal !== undefined) g.query = searchVal.toLowerCase();
+
+      const pillsEl = document.getElementById(tid + '-pills');
+      if (pillsEl) {
+        pillsEl.querySelectorAll('button').forEach((b) => {
+          const isAct = b.dataset.filter === g.filter;
+          b.style.borderColor = isAct ? '#4f46e5' : '#e2e8f0';
+          b.style.background = isAct ? '#eef2ff' : '#f8fafc';
+          b.style.color = isAct ? '#3730a3' : '#334155';
+        });
+      }
+
+      const listEl = document.getElementById(tid + '-list');
+      if (!listEl) return;
+      const filtered = g.members.filter((m) => {
+        const matchFilter =
+          g.filter === 'all' ||
+          (g.filter === 'leave' && (m.status === 'leave' || m.status === 'offhours')) ||
+          m.status === g.filter;
+        const matchQuery = !g.query || m.name.toLowerCase().includes(g.query) || m.email.toLowerCase().includes(g.query);
+        return matchFilter && matchQuery;
+      });
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="padding:14px;text-align:center;color:#64748b;font-size:12px;">No matching employees found.</div>';
+        return;
+      }
+      const badgeColors = {
+        available: 'background:#dcfce7;color:#15803d;',
+        busy: 'background:#fee2e2;color:#b91c1c;',
+        leave: 'background:#fef3c7;color:#b45309;',
+        offhours: 'background:#f1f5f9;color:#475569;',
+      };
+      listEl.innerHTML = filtered.map((m) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px solid #f1f5f9;">
+          <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+            ${empAvatarHtml(m.email, m.name)}
+            <div style="min-width:0;">
+              <div style="font-size:12.5px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(m.name)}</div>
+              <div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(m.detail)}</div>
+            </div>
+          </div>
+          <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;${badgeColors[m.status] || badgeColors.available}">${escHtml(m.badge)}</span>
+        </div>`).join('');
+    }
+
+    function renderAssistantContent(bubble, reply, cards, slots, teamAvailability) {
       const isBooked = /booked successfully|teams meeting booked|rescheduled successfully/i.test(reply || '') && Array.isArray(cards) && cards.length;
       const isRescheduled = /rescheduled successfully/i.test(reply || '');
       let html = '';
@@ -2913,6 +2966,34 @@
         <div class="slot-actions">
           <button class="btn-primary" onclick="openSelectedSlot('${gid}')" style="background:linear-gradient(135deg,#5b5fc7 0%,#4f46e5 100%);color:#ffffff;border:none;">📅 Schedule Meeting</button>
         </div>`;
+      }
+
+      if (teamAvailability && Array.isArray(teamAvailability.members)) {
+        const tid = 'ta-' + (++teamAvailSeq);
+        const defFilter = teamAvailability.defaultFilter || 'all';
+        teamAvailGroups[tid] = {
+          members: teamAvailability.members,
+          filter: defFilter,
+          query: '',
+        };
+        const c = teamAvailability.counts || {};
+        const leaveTotal = (c.leave || 0) + (c.offhours || 0);
+        const pillStyle = (key) => {
+          const act = key === defFilter;
+          return `padding:4px 10px;border-radius:999px;border:1px solid ${act ? '#4f46e5' : '#e2e8f0'};background:${act ? '#eef2ff' : '#f8fafc'};color:${act ? '#3730a3' : '#334155'};font-size:11.5px;font-weight:600;cursor:pointer;`;
+        };
+        html += `
+          <div style="margin-top:10px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+            <div id="${tid}-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;">
+              <button type="button" data-filter="all" onclick="filterTeamAvail('${tid}','all',null)" style="${pillStyle('all')}">All (${teamAvailability.total || 0})</button>
+              <button type="button" data-filter="available" onclick="filterTeamAvail('${tid}','available',null)" style="${pillStyle('available')}">🟢 Available (${c.available || 0})</button>
+              <button type="button" data-filter="busy" onclick="filterTeamAvail('${tid}','busy',null)" style="${pillStyle('busy')}">🔴 In Meeting (${c.busy || 0})</button>
+              <button type="button" data-filter="leave" onclick="filterTeamAvail('${tid}','leave',null)" style="${pillStyle('leave')}">🏖️ On Leave / Off (${leaveTotal})</button>
+            </div>
+            <input type="text" placeholder="🔍 Search employee by name..." oninput="filterTeamAvail('${tid}',null,this.value)" style="width:100%;box-sizing:border-box;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;font-size:12px;margin-bottom:6px;outline:none;" />
+            <div id="${tid}-list" style="max-height:250px;overflow-y:auto;"></div>
+          </div>`;
+        setTimeout(() => filterTeamAvail(tid, defFilter, ''), 0);
       }
 
       bubble.innerHTML = html;
@@ -3122,7 +3203,7 @@
               chatWrap.scrollTop = chatWrap.scrollHeight;
             } else if (type === 'done') {
               const finalReply = payload.reply || streamedText;
-              renderAssistantContent(botBubble, finalReply, payload.cards, payload.slots);
+              renderAssistantContent(botBubble, finalReply, payload.cards, payload.slots, payload.teamAvailability);
               if (/booked successfully|teams meeting booked|rescheduled|cancelled|attendees updated/i.test(finalReply || '')) {
                 setTimeout(() => loadTodayGlance(), 600);
               }

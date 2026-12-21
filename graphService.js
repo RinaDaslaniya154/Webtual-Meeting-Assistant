@@ -471,6 +471,188 @@ class GraphService {
     };
   }
 
+  async getTeamAvailability(organizerEmail, { teamOwnerName = '', tz = DEFAULT_TZ } = {}) {
+    const iana = toIanaZone(tz);
+    const tzLabel = this.getTzLabel(iana);
+    const dateStr = this.getDateString(0, iana);
+    const org = (organizerEmail || this.defaultOrganizer).trim();
+
+    let targetPeople = [];
+    let scopeLabel = 'Team';
+
+    if (teamOwnerName && teamOwnerName.trim()) {
+      const owners = await this.resolveEmployeeEmails([teamOwnerName.trim()]);
+      if (owners.length) {
+        const owner = owners[0];
+        scopeLabel = `${owner.displayName}'s Team`;
+        const subs = await this.getSubordinates(owner.mail);
+        targetPeople = subs.length ? subs : [owner];
+      }
+    }
+
+    if (!targetPeople.length) {
+      const subs = await this.getSubordinates(org);
+      if (subs.length) {
+        targetPeople = subs;
+        scopeLabel = 'My Team';
+      } else {
+        const all = await this.findEmployees('');
+        const orgDomain = (String(this.defaultOrganizer || '').split('@')[1] || '').toLowerCase();
+        targetPeople = all.filter(
+          (u) => u.isInternal !== false && (!orgDomain || String(u.mail || '').toLowerCase().endsWith(`@${orgDomain}`))
+        );
+        scopeLabel = 'Organization Team';
+      }
+    }
+
+    // Deduplicate & cap at 100 members (Graph getSchedule batches 20 per call)
+    const seen = new Set();
+    const list = [];
+    for (const p of targetPeople) {
+      const mail = String(p.mail || '').trim();
+      const low = mail.toLowerCase();
+      if (!low || seen.has(low)) continue;
+      seen.add(low);
+      list.push({ displayName: p.displayName || mail.split('@')[0], mail, jobTitle: p.jobTitle || '' });
+      if (list.length >= 100) break;
+    }
+
+    if (!this.isConfigured) {
+      const members = list.map((p, idx) => ({
+        name: p.displayName,
+        email: p.mail,
+        jobTitle: p.jobTitle,
+        status: idx % 4 === 3 ? 'leave' : idx % 3 === 2 ? 'busy' : 'available',
+        badge: idx % 4 === 3 ? '🏖️ On Leave' : idx % 3 === 2 ? '🔴 In Meeting' : '🟢 Available',
+        detail: idx % 4 === 3 ? 'Out of Office today' : idx % 3 === 2 ? 'In meeting now' : '09:00–18:00 IST',
+      }));
+      return {
+        date: dateStr,
+        scopeLabel,
+        tzLabel,
+        total: members.length,
+        counts: {
+          available: members.filter((m) => m.status === 'available').length,
+          busy: members.filter((m) => m.status === 'busy').length,
+          leave: members.filter((m) => m.status === 'leave').length,
+          offhours: 0,
+        },
+        members,
+      };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Prefer: 'outlook.timezone="UTC"',
+      'Content-Type': 'application/json',
+    };
+    const nowMs = Date.now();
+    const queryStartIso = new Date(zonedDateTimeToUtcMs(dateStr, '00:00:00', iana) - 12 * 3600 * 1000).toISOString().slice(0, 19);
+    const queryEndIso = new Date(zonedDateTimeToUtcMs(dateStr, '23:59:59', iana) + 12 * 3600 * 1000).toISOString().slice(0, 19);
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+    const scheduleMap = new Map();
+    for (let i = 0; i < list.length; i += 20) {
+      const batch = list.slice(i, i + 20).map((p) => p.mail);
+      try {
+        const res = await axios.post(
+          `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(org)}/calendar/getSchedule`,
+          {
+            schedules: batch,
+            startTime: { dateTime: queryStartIso, timeZone: 'UTC' },
+            endTime: { dateTime: queryEndIso, timeZone: 'UTC' },
+            availabilityViewInterval: 15,
+          },
+          { headers }
+        );
+        for (const sch of res.data.value || []) {
+          scheduleMap.set(String(sch.scheduleId || '').toLowerCase(), sch);
+        }
+      } catch (err) {
+        console.warn('getTeamAvailability batch error:', err.message);
+      }
+    }
+
+    const members = list.map((p) => {
+      const sch = scheduleMap.get(p.mail.toLowerCase());
+      const items = (sch?.scheduleItems || []).filter((it) => it.status && it.status !== 'free');
+      const activeItems = items.filter((it) => {
+        const sMs = new Date(`${String(it.start?.dateTime || '').replace(/Z$/i, '')}Z`).getTime();
+        const eMs = new Date(`${String(it.end?.dateTime || '').replace(/Z$/i, '')}Z`).getTime();
+        return Number.isFinite(sMs) && Number.isFinite(eMs) && sMs <= nowMs && nowMs < eMs;
+      });
+
+      const oofNow = activeItems.find((it) => String(it.status).toLowerCase() === 'oof');
+      const busyNow = activeItems[0];
+
+      const wh = sch?.workingHours;
+      const whIana = toIanaZone(wh?.timeZone?.name || iana);
+      const whTzLabel = getTzShortLabel(whIana);
+      const localDateStr = this.getDateString(0, whIana);
+      const localDayName = dayNames[new Date(`${localDateStr}T12:00:00Z`).getUTCDay()];
+      const days = Array.isArray(wh?.daysOfWeek) ? wh.daysOfWeek.map((d) => String(d).toLowerCase()) : null;
+      const isWorkingDay = !days || !days.length || days.includes(localDayName);
+      const whStart = wh?.startTime ? String(wh.startTime).slice(0, 5) : '09:00';
+      const whEnd = wh?.endTime ? String(wh.endTime).slice(0, 5) : '18:00';
+      const whLabel = `${whStart}–${whEnd} ${whTzLabel}`;
+
+      const sMs = zonedDateTimeToUtcMs(localDateStr, `${whStart}:00`, whIana);
+      const eMs = zonedDateTimeToUtcMs(localDateStr, `${whEnd}:00`, whIana);
+      const withinHours = Number.isFinite(sMs) && Number.isFinite(eMs) && nowMs >= sMs && nowMs < eMs;
+
+      let status = 'available';
+      let badge = '🟢 Available';
+      let detail = whLabel;
+
+      if (oofNow) {
+        status = 'leave';
+        badge = '🏖️ On Leave';
+        const endIso = `${String(oofNow.end?.dateTime || '').replace(/Z$/i, '')}Z`;
+        detail = `Out of Office until ${this.formatTimeIst(endIso, iana)}`;
+      } else if (!isWorkingDay) {
+        status = 'leave';
+        badge = '🌙 Off-day';
+        detail = `Off-day today (${whLabel})`;
+      } else if (busyNow) {
+        status = 'busy';
+        badge = '🔴 In Meeting';
+        const endIso = `${String(busyNow.end?.dateTime || '').replace(/Z$/i, '')}Z`;
+        detail = `Busy until ${this.formatTimeIst(endIso, iana)}`;
+      } else if (!withinHours) {
+        status = 'offhours';
+        badge = `🌙 Off-hours`;
+        detail = whLabel;
+      }
+
+      return {
+        name: p.displayName,
+        email: p.mail,
+        jobTitle: p.jobTitle,
+        status,
+        badge,
+        detail,
+      };
+    });
+
+    const rank = { available: 0, busy: 1, leave: 2, offhours: 3 };
+    members.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || a.name.localeCompare(b.name));
+
+    return {
+      date: dateStr,
+      scopeLabel,
+      tzLabel,
+      total: members.length,
+      counts: {
+        available: members.filter((m) => m.status === 'available').length,
+        busy: members.filter((m) => m.status === 'busy').length,
+        leave: members.filter((m) => m.status === 'leave').length,
+        offhours: members.filter((m) => m.status === 'offhours').length,
+      },
+      members,
+    };
+  }
+
   async canUseMeetingPrep(userEmail) {
     const clean = String(userEmail || '').trim().toLowerCase();
     if (!clean) return false;

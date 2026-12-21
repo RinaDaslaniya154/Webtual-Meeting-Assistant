@@ -204,6 +204,23 @@ class MeetingBrain {
             },
           },
           {
+            name: 'get_team_availability',
+            description: 'Get live team availability and leave/off-day summary for today (who is Available, In Meeting, On Leave/Off-day, or Off-hours). Use when user asks "team availability", "who is on leave today", "who is available", or "<manager> team availability".',
+            parameters: {
+              type: 'OBJECT',
+              properties: {
+                teamOwner: {
+                  type: 'STRING',
+                  description: 'Optional manager/lead name if user asks for a specific team (e.g. "Bhargav", "Avani"). Leave empty for logged-in user team.',
+                },
+                filter: {
+                  type: 'STRING',
+                  description: 'Default active filter pill: "leave" if user asks who is on leave/off, "available" if asking who is free/available, "busy" if asking who is in meetings, otherwise "all".',
+                },
+              },
+            },
+          },
+          {
             name: 'summarize_last_meeting',
             description: 'Get details summary of the user most recently completed meeting (topic, time, organizer, attendees, agenda/notes).',
             parameters: { type: 'OBJECT', properties: {} },
@@ -272,6 +289,20 @@ class MeetingBrain {
       return {
         reply: `👤 **${emp.displayName}'s Schedule (${sched.date}):**\n${busyText}\n\n✅ **Available Free Slots (Click to book):**`,
         slots: free.freeSlots.map((s) => ({ ...s, attendees: [emp.mail], attendeeNames: [emp.displayName] })),
+      };
+    }
+
+    if (fnName === 'get_team_availability') {
+      const data = await graphService.getTeamAvailability(organizerEmail, {
+        teamOwnerName: args.teamOwner || '',
+        tz,
+      });
+      const defaultFilter = ['all', 'available', 'busy', 'leave'].includes(String(args.filter || '').toLowerCase())
+        ? String(args.filter).toLowerCase()
+        : 'all';
+      return {
+        reply: `👥 **${data.scopeLabel} Availability — Today (${data.date})**`,
+        teamAvailability: { ...data, defaultFilter },
       };
     }
 
