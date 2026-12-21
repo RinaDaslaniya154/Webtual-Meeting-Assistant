@@ -2903,7 +2903,7 @@
         const gid = 'sg-' + (++slotGroupSeq);
         slotGroups[gid] = { slots, selectedIdx: 0 };
         const first = slots[0] || {};
-        html += attendeePillsHtml(first.attendees || [], first.attendeeNames || []);
+        html += attendeePillsHtml(first.chipAttendees || first.attendees || [], first.chipAttendeeNames || first.attendeeNames || []);
         html += `<div class="slot-list">` + slots.map((s, idx) => `
           <div class="slot-option ${idx === 0 ? 'selected' : ''}" onclick="selectSlotOption('${gid}', ${idx}, this)">
             <div class="slot-left"><span>📅</span><span>${s.label}</span></div>

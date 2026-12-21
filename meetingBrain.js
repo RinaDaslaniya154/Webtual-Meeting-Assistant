@@ -311,22 +311,37 @@ class MeetingBrain {
       const emails = resolved.map((r) => r.mail);
       const names = resolved.map((r) => r.displayName);
       const includeMe = Boolean(args.includeMe);
+      let displayNames = [...names];
+      let chipEmails = [...emails];
+      if (includeMe && organizerEmail && !emails.some((e) => e.toLowerCase() === organizerEmail.toLowerCase())) {
+        const orgRes = await graphService.resolveEmployeeEmails([organizerEmail]);
+        const orgName = orgRes?.[0]?.displayName || organizerEmail.split('@')[0];
+        displayNames.push(orgName);
+        chipEmails.push(organizerEmail);
+      }
       const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 15, organizerEmail, includeMe, tz);
       const whSummary = (res.workingHoursInfo || [])
         .map((w) => {
           const emp = resolved.find((r) => r.mail.toLowerCase() === String(w.user || '').toLowerCase());
-          const label = emp ? emp.displayName : w.user.split('@')[0];
+          const label = emp ? emp.displayName : (w.user.toLowerCase() === String(organizerEmail || '').toLowerCase() ? displayNames[displayNames.length - 1] : w.user.split('@')[0]);
           return `${label} (${w.startTime}–${w.endTime} ${w.tzLabel}${w.isWorkingDay ? '' : ', Off-day'})`;
         })
         .join(', ');
       if (!res.freeSlots.length) {
         return {
-          reply: `⚠️ No common ${args.durationMinutes || 30}-min free slots found on **${res.date}** for **${names.join(', ')}**.${whSummary ? `\n\n🕒 *Working Hours:* ${whSummary}` : ''}`,
+          reply: `⚠️ No common ${args.durationMinutes || 15}-min free slots found on **${res.date}** for **${displayNames.join(', ')}**.${whSummary ? `\n\n🕒 *Working Hours:* ${whSummary}` : ''}`,
         };
       }
       return {
-        reply: `🟢 **Common Free Slots on ${res.date}** for **${names.join(', ')}** *(Click any slot to pick time & book)*:`,
-        slots: res.freeSlots.map((s) => ({ ...s, attendees: emails, attendeeNames: names, includeMe })),
+        reply: `🟢 **Common Free Slots on ${res.date}** for **${displayNames.join(', ')}** *(Click any slot to pick time & book)*:`,
+        slots: res.freeSlots.map((s) => ({
+          ...s,
+          attendees: emails,
+          attendeeNames: names,
+          chipAttendees: chipEmails,
+          chipAttendeeNames: displayNames,
+          includeMe,
+        })),
       };
     }
 
