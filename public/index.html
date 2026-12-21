@@ -933,26 +933,25 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 9px 13px;
+      padding: 9px 12px;
       border-radius: 10px;
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
+      border: 1.5px solid #e2e5f3;
+      background: #fafafe;
       cursor: pointer;
       transition: all 0.15s ease;
       font-size: 13px;
       font-weight: 600;
-      color: #334155;
+      color: #1e1b4b;
     }
 
     .slot-option:hover {
-      border-color: #c7d2fe;
-      background: #f8faff;
+      border-color: #a5b4fc;
+      background: #f4f5ff;
     }
 
     .slot-option.selected {
-      border-color: #a5b4fc;
-      background: #f4f6ff;
-      color: #1e293b;
+      border-color: #5b5fc7;
+      background: #eef0ff;
     }
 
     .slot-left {
@@ -976,9 +975,8 @@
     }
 
     .slot-option.selected .radio-dot {
-      background: #6366f1;
-      border-color: #6366f1;
-      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+      background: #5b5fc7;
+      border-color: #5b5fc7;
     }
 
     .slot-actions {
@@ -986,19 +984,6 @@
       align-items: center;
       gap: 8px;
       margin-top: 11px;
-    }
-
-    .slot-actions .btn-primary {
-      background: #eef2ff;
-      color: #4f46e5;
-      border: 1px solid #c7d2fe;
-      box-shadow: none;
-      font-weight: 600;
-    }
-
-    .slot-actions .btn-primary:hover {
-      background: #e0e7ff;
-      border-color: #a5b4fc;
     }
 
     .btn-primary {
@@ -2926,7 +2911,7 @@
           </div>
         `).join('') + `</div>
         <div class="slot-actions">
-          <button class="btn-primary" onclick="openSelectedSlot('${gid}')">📅 Schedule Meeting</button>
+          <button class="btn-primary" onclick="openSelectedSlot('${gid}')" style="background:linear-gradient(135deg,#5b5fc7 0%,#4f46e5 100%);color:#ffffff;border:none;">📅 Schedule Meeting</button>
         </div>`;
       }
 
