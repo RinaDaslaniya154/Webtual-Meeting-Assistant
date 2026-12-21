@@ -484,9 +484,14 @@ class GraphService {
       const owners = await this.resolveEmployeeEmails([teamOwnerName.trim()]);
       if (owners.length) {
         const owner = owners[0];
-        scopeLabel = `${owner.displayName}'s Team`;
         const subs = await this.getSubordinates(owner.mail);
-        targetPeople = subs.length ? subs : [owner];
+        if (subs.length) {
+          scopeLabel = `${owner.displayName}'s Team`;
+          targetPeople = subs;
+        } else if (owner.mail.toLowerCase() !== org.toLowerCase()) {
+          scopeLabel = `${owner.displayName}'s Team`;
+          targetPeople = [owner];
+        }
       }
     }
 
