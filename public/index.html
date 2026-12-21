@@ -933,25 +933,26 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 9px 12px;
+      padding: 9px 13px;
       border-radius: 10px;
-      border: 1.5px solid #e2e5f3;
-      background: #fafafe;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
       cursor: pointer;
       transition: all 0.15s ease;
       font-size: 13px;
       font-weight: 600;
-      color: #1e1b4b;
+      color: #334155;
     }
 
     .slot-option:hover {
-      border-color: #a5b4fc;
-      background: #f4f5ff;
+      border-color: #c7d2fe;
+      background: #f8faff;
     }
 
     .slot-option.selected {
-      border-color: #5b5fc7;
-      background: #eef0ff;
+      border-color: #a5b4fc;
+      background: #f4f6ff;
+      color: #1e293b;
     }
 
     .slot-left {
@@ -975,8 +976,9 @@
     }
 
     .slot-option.selected .radio-dot {
-      background: #5b5fc7;
-      border-color: #5b5fc7;
+      background: #6366f1;
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
     }
 
     .slot-actions {
@@ -984,6 +986,19 @@
       align-items: center;
       gap: 8px;
       margin-top: 11px;
+    }
+
+    .slot-actions .btn-primary {
+      background: #eef2ff;
+      color: #4f46e5;
+      border: 1px solid #c7d2fe;
+      box-shadow: none;
+      font-weight: 600;
+    }
+
+    .slot-actions .btn-primary:hover {
+      background: #e0e7ff;
+      border-color: #a5b4fc;
     }
 
     .btn-primary {
