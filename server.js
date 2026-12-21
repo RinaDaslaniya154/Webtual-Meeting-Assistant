@@ -280,6 +280,31 @@ app.post('/api/email-reply-draft', async (req, res) => {
   }
 });
 
+app.post('/api/meeting-prep', async (req, res) => {
+  try {
+    const { userEmail, userName, subject, timeLabel, attendees, bodyPreview } = req.body || {};
+    const targetEmail = userEmail || graphService.defaultOrganizer;
+    const allowed = await graphService.canUseMeetingPrep(targetEmail);
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        error: 'Pre-Meeting Prep is available only for CEO & Managers.',
+      });
+    }
+    const prep = await meetingBrain.generateMeetingPrep({
+      userEmail: targetEmail,
+      userName: userName || '',
+      subject: subject || 'Upcoming Meeting',
+      timeLabel: timeLabel || '',
+      attendees: Array.isArray(attendees) ? attendees : [],
+      bodyPreview: bodyPreview || '',
+    });
+    res.json({ success: true, ...prep });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/email-reply-send', async (req, res) => {
   try {
     const { userEmail, messageId, toEmail, subject, body } = req.body || {};
@@ -335,13 +360,14 @@ app.get('/api/today-glance', async (req, res) => {
         return withRetry(fn, retries - 1, delayMs * 2);
       }
     };
-    const [schedRes, freeRes, mailRes, statsRes, bdayRes, userRes] = await Promise.allSettled([
+    const [schedRes, freeRes, mailRes, statsRes, bdayRes, userRes, prepRes] = await Promise.allSettled([
       withRetry(() => graphService.getUserMeetings(userEmail, 'today', tz)),
       withRetry(() => graphService.findCommonFreeSlots([userEmail], 'today', 15, userEmail, false, tz)),
       withRetry(() => graphService.getRecentEmails(userEmail, 15)),
       withRetry(() => graphService.getWeeklyMeetingStats(userEmail, tz)),
       withRetry(() => graphService.getTeamBirthdays(userEmail)),
       withRetry(() => graphService.resolveEmployeeEmails([userEmail])),
+      withRetry(() => graphService.canUseMeetingPrep(userEmail)),
     ]);
 
     const events = schedRes.status === 'fulfilled' ? (schedRes.value.events || []) : [];
@@ -350,6 +376,7 @@ app.get('/api/today-glance', async (req, res) => {
     const weeklyStats = statsRes.status === 'fulfilled' ? statsRes.value : null;
     const birthdays = bdayRes.status === 'fulfilled' ? bdayRes.value : { todayBirthdays: [], upcomingBirthdays: [], nextBirthday: null };
     const userDisplayName = userRes.status === 'fulfilled' ? (userRes.value?.[0]?.displayName || '') : '';
+    const canUsePrep = prepRes.status === 'fulfilled' ? Boolean(prepRes.value) : false;
 
     const mapped = events
       .map((e) => ({
@@ -366,6 +393,7 @@ app.get('/api/today-glance', async (req, res) => {
     res.json({
       success: true,
       userDisplayName,
+      canUsePrep,
       meetingsCount: mapped.length,
       freeSlotsCount: freeSlots.length,
       followUpsCount,

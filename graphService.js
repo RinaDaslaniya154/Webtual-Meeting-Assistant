@@ -461,6 +461,20 @@ class GraphService {
     };
   }
 
+  async canUseMeetingPrep(userEmail) {
+    const clean = String(userEmail || '').trim().toLowerCase();
+    if (!clean) return false;
+    try {
+      const subs = await this.getSubordinates(clean);
+      if (subs.length > 0) return true;
+      const resolved = await this.resolveEmployeeEmails([clean]);
+      const title = String(resolved?.[0]?.jobTitle || '');
+      return /\b(ceo|founder|co-founder|director|vp|manager|head|lead)\b/i.test(title);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async getUserPhoto(email) {
     const clean = String(email || '').trim().toLowerCase();
     if (!clean || !this.isConfigured) return null;
@@ -526,8 +540,9 @@ class GraphService {
       Authorization: `Bearer ${token}`,
       Prefer: 'outlook.timezone="UTC"',
     };
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled,showAs&$orderby=start/dateTime&$top=25`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled,showAs,bodyPreview&$orderby=start/dateTime&$top=25`;
     const res = await axios.get(url, { headers });
+    const orgDomain = (String(this.defaultOrganizer || 'webtual.com').split('@')[1] || 'webtual.com').toLowerCase();
     const events = (res.data.value || [])
       .filter((e) => this.isActualMeeting(e))
       .map((e) => {
@@ -539,6 +554,11 @@ class GraphService {
           .filter((a) => a.email || a.name);
         const startIso = e.start?.dateTime ? `${String(e.start.dateTime).replace(/Z$/i, '')}Z` : '';
         const endIso = e.end?.dateTime ? `${String(e.end.dateTime).replace(/Z$/i, '')}Z` : '';
+        const allParticipants = [e.organizer?.emailAddress?.address, ...attendeesList.map((a) => a.email)].filter(Boolean);
+        const hasExternalAttendee = allParticipants.some((em) => {
+          const dom = String(em).split('@')[1]?.toLowerCase();
+          return dom && dom !== orgDomain;
+        });
         return {
           id: e.id,
           subject: e.subject || 'Untitled Meeting',
@@ -546,6 +566,8 @@ class GraphService {
           organizerEmail: e.organizer?.emailAddress?.address || targetEmail,
           attendeesCount: attendeesList.length || 1,
           attendees: attendeesList,
+          hasExternalAttendee,
+          bodyPreview: String(e.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 400),
           start: startIso,
           end: endIso,
           timeLabel: `${this.formatTimeIst(startIso, iana)} – ${this.formatTimeIst(endIso, iana)} (${tzLabel})`,

@@ -91,7 +91,7 @@ class MeetingBrain {
           },
           {
             name: 'check_employee_schedule',
-            description: 'Check a specific employee meeting list/titles for today, tomorrow, or a YYYY-MM-DD date. Use ONLY when user explicitly asks for their meetings or meeting subjects/details — NEVER use for "availability", "free slots", or "free time" (use find_common_free_slots for those).',
+            description: 'Check a specific employee meetings and busy times for today, tomorrow, or a YYYY-MM-DD date.',
             parameters: {
               type: 'OBJECT',
               properties: {
@@ -103,7 +103,7 @@ class MeetingBrain {
           },
           {
             name: 'find_common_free_slots',
-            description: 'ALWAYS use this whenever the user asks for availability, free slots, or free time — whether for a SINGLE employee (e.g. "availability of Ankit", "free slot of Ankit Shah"), multiple employees ("Rina and Ankit"), or the logged-in user ("for me", "my free slots").',
+            description: 'Find common free time slots for one or more employees, or for the logged-in user themselves when they ask for their own free slots ("for me", "for mine", "my free slots", "when am I free").',
             parameters: {
               type: 'OBJECT',
               properties: {
@@ -1160,6 +1160,102 @@ Rules:
 
     const fallbackBody = `Hi ${senderFirst},\n\nThank you for your email regarding "${subject || 'this update'}". I have reviewed the details and am working on the next steps. I will keep you updated shortly.\n\nBest regards,\n${myName}`;
     return { subject: replySubject, draftBody: fallbackBody };
+  }
+
+  async generateMeetingPrep({ userEmail, userName = '', subject = '', timeLabel = '', attendees = [], bodyPreview = '' }) {
+    const firstName = this._getFirstName(userName, userEmail);
+    const { emails } = await graphService.getRecentEmails(userEmail, 30);
+
+    const attendeeEmails = new Set(
+      (attendees || [])
+        .map((a) => String(a?.email || a || '').trim().toLowerCase())
+        .filter((em) => em && em !== String(userEmail || '').trim().toLowerCase())
+    );
+    const attendeeNames = (attendees || [])
+      .map((a) => String(a?.name || '').trim().toLowerCase())
+      .filter((n) => n.length >= 3);
+    const subjWords = String(subject || '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !['meeting', 'call', 'sync', 'teams', 'with', 'weekly', 'daily', 'review'].includes(w));
+
+    const relevant = (emails || []).filter((e) => {
+      const fromLower = String(e.fromEmail || '').toLowerCase();
+      const hay = `${e.fromName || ''} ${e.subject || ''} ${e.preview || ''} ${e.bodyText || ''}`.toLowerCase();
+      if (attendeeEmails.has(fromLower)) return true;
+      if (attendeeNames.some((n) => hay.includes(n))) return true;
+      if (subjWords.some((w) => hay.includes(w))) return true;
+      return false;
+    }).slice(0, 6);
+
+    if (!relevant.length && !bodyPreview) {
+      return {
+        subject,
+        timeLabel,
+        emailCount: 0,
+        keyContext: ['No prior emails or meeting agenda found with these attendees in your recent inbox.'],
+        pendingActions: [],
+        talkingPoints: ['Review current project status and confirm next action items during the call.'],
+      };
+    }
+
+    const compactEmails = relevant.map((e) => ({
+      from: `${e.fromName} <${e.fromEmail}>`,
+      received: e.receivedLabel,
+      subject: e.subject,
+      body: (e.bodyText || e.preview || '').slice(0, 1200),
+    }));
+
+    const prompt = `You are an Executive AI Meeting Prep Assistant for ${firstName}.
+Prepare a crisp 10-second Pre-Meeting Brief for this upcoming meeting:
+Meeting Title: ${subject}
+Time: ${timeLabel}
+Meeting Invite Notes / Agenda: ${bodyPreview || 'None'}
+Attendees: ${(attendees || []).map((a) => `${a.name || ''} <${a.email || ''}>`).join(', ')}
+
+Recent Relevant Emails:
+${JSON.stringify(compactEmails)}
+
+Return ONLY valid JSON (no markdown fences):
+{
+  "keyContext": ["1-3 crisp bullets summarizing key updates/requests from the recent emails and agenda"],
+  "pendingActions": ["0-2 crisp bullets of pending approvals, follow-ups, or open items"],
+  "talkingPoints": ["2-3 crisp suggested talking points for this meeting"]
+}
+Rules: Use ONLY real facts from the emails/agenda above. Keep each bullet under 18 words.`;
+
+    if (this.isAzureOpenAI) {
+      try {
+        const msg = await this._callAzureOpenAI(
+          [
+            { role: 'system', content: 'You are an executive pre-meeting briefing AI. Return ONLY valid JSON.' },
+            { role: 'user', content: prompt },
+          ],
+          { response_format: { type: 'json_object' }, timeout: 15000 }
+        );
+        const raw = (msg?.content || '').replace(/```json|```/gi, '').trim();
+        const parsed = JSON.parse(raw);
+        return {
+          subject,
+          timeLabel,
+          emailCount: relevant.length,
+          keyContext: Array.isArray(parsed.keyContext) ? parsed.keyContext.filter(Boolean) : [],
+          pendingActions: Array.isArray(parsed.pendingActions) ? parsed.pendingActions.filter(Boolean) : [],
+          talkingPoints: Array.isArray(parsed.talkingPoints) ? parsed.talkingPoints.filter(Boolean) : [],
+        };
+      } catch (err) {
+        console.warn('Azure OpenAI meeting prep failed:', err.response?.data || err.message);
+      }
+    }
+
+    return {
+      subject,
+      timeLabel,
+      emailCount: relevant.length,
+      keyContext: relevant.slice(0, 3).map((e) => `${e.fromName}: ${e.subject} (${e.receivedLabel})`),
+      pendingActions: [],
+      talkingPoints: ['Discuss open items from recent email threads and align on next steps.'],
+    };
   }
 }
 

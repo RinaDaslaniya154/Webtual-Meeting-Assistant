@@ -1891,13 +1891,17 @@
           style="display:none; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,0.04);"
           title="Team Birthdays">
           <span>🎂 Birthday</span>
-          <span id="topBirthdayCount" style="background:#4f46e5; color:#ffffff; font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px;">0</span>
+          <span id="topBirthdayCount"
+            style="background:#4f46e5; color:#ffffff; font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px;">0</span>
         </button>
         <div id="birthdayDropdown"
-          style="display:none; position:absolute; right:0; top:calc(100% + 8px); width:310px; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; box-shadow:0 16px 36px rgba(15,23,42,0.12); padding:10px 14px; z-index:900;"></div>
+          style="display:none; position:absolute; right:0; top:calc(100% + 8px); width:310px; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; box-shadow:0 16px 36px rgba(15,23,42,0.12); padding:10px 14px; z-index:900;">
+        </div>
       </div>
       <button class="icon-btn" onclick="location.reload()" title="Refresh">🔄 Refresh</button>
-      <div id="topUserAvatar" style="display:none; width:32px; height:32px; border-radius:50%; overflow:hidden; border:2px solid #c7d2fe; background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; font-size:11.5px; font-weight:700; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(79,70,229,0.18);" title=""></div>
+      <div id="topUserAvatar"
+        style="display:none; width:32px; height:32px; border-radius:50%; overflow:hidden; border:2px solid #c7d2fe; background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; font-size:11.5px; font-weight:700; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(79,70,229,0.18);"
+        title=""></div>
     </div>
   </header>
 
@@ -1986,7 +1990,8 @@
                   </svg>
                 </div>
                 <div class="bot-card">
-                  <strong id="welcomeGreetingHello">Hello! 👋</strong> I can check your today's or upcoming schedule, find common free slots across
+                  <strong id="welcomeGreetingHello">Hello! 👋</strong> I can check your today's or upcoming schedule,
+                  find common free slots across
                   your team, and book live Microsoft Teams meetings in seconds.
                 </div>
               </div>
@@ -2076,7 +2081,8 @@
             </div>
           </div>
 
-          <div class="glance-card" id="upcomingMeetingsCard" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+          <div class="glance-card" id="upcomingMeetingsCard"
+            style="flex:1; display:flex; flex-direction:column; min-height:0;">
             <div class="glance-head">
               <div class="glance-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.1"
@@ -2142,13 +2148,13 @@
                     <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
                     <polyline points="17 6 23 6 23 12"></polyline>
                   </svg>
-                  <span class="glance-stat-num" id="statsWeekDelta"
-                    style="white-space:nowrap; font-size:16px;">—</span>
+                  <span class="glance-stat-num" id="statsWeekDelta" style="white-space:nowrap; font-size:16px;">—</span>
                 </div>
                 <div class="glance-stat-lbl">vs last week</div>
               </div>
             </div>
-            <div id="statsMiniBars" style="margin-top:10px; padding-top:9px; border-top:1px solid #eef2f7; display:none;"></div>
+            <div id="statsMiniBars"
+              style="margin-top:10px; padding-top:9px; border-top:1px solid #eef2f7; display:none;"></div>
           </div>
         </aside>
       </section>
@@ -2283,15 +2289,19 @@
         <div class="modal-title">📅 My Calendar</div>
         <button class="modal-close" onclick="closeCalendarModal()" title="Close">&times;</button>
       </div>
-      <div class="modal-body" style="padding:0; display:grid; grid-template-columns:1.25fr 1fr; gap:0; min-height:340px;">
+      <div class="modal-body"
+        style="padding:0; display:grid; grid-template-columns:1.25fr 1fr; gap:0; min-height:340px;">
         <!-- Left: Month Grid -->
         <div style="padding:18px; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; gap:12px;">
           <div style="display:flex; align-items:center; justify-content:space-between;">
-            <button type="button" class="btn-outline" onclick="changeCalendarMonth(-1)" style="padding:5px 11px;">◀ Prev</button>
+            <button type="button" class="btn-outline" onclick="changeCalendarMonth(-1)" style="padding:5px 11px;">◀
+              Prev</button>
             <div id="calMonthTitle" style="font-size:14.5px; font-weight:700; color:#0f172a;">—</div>
-            <button type="button" class="btn-outline" onclick="changeCalendarMonth(1)" style="padding:5px 11px;">Next ▶</button>
+            <button type="button" class="btn-outline" onclick="changeCalendarMonth(1)" style="padding:5px 11px;">Next
+              ▶</button>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px; text-align:center; font-size:11px; font-weight:700; color:#64748b;">
+          <div
+            style="display:grid; grid-template-columns:repeat(7,1fr); gap:6px; text-align:center; font-size:11px; font-weight:700; color:#64748b;">
             <div>Mon</div>
             <div>Tue</div>
             <div>Wed</div>
@@ -2306,9 +2316,11 @@
         <div style="padding:18px; background:#f8fafc; display:flex; flex-direction:column; gap:12px; min-width:0;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
             <div id="calSelectedLabel" style="font-size:12.5px; font-weight:700; color:#1e1b4b;">Meetings</div>
-            <button type="button" class="btn-primary" id="calBookBtn" onclick="bookSelectedCalendarDate()" style="padding:5px 11px; font-size:11.5px; border-radius:8px;">+ Book</button>
+            <button type="button" class="btn-primary" id="calBookBtn" onclick="bookSelectedCalendarDate()"
+              style="padding:5px 11px; font-size:11.5px; border-radius:8px;">+ Book</button>
           </div>
-          <div id="calDayEvents" style="flex:1; max-height:275px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+          <div id="calDayEvents"
+            style="flex:1; max-height:275px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
         </div>
       </div>
       <div class="modal-footer" style="justify-content:space-between; align-items:center;">
@@ -3460,14 +3472,14 @@
             miniEl.innerHTML = `
               <div style="display:grid; grid-template-columns:repeat(${days.length},1fr); gap:6px; align-items:end; height:42px;">
                 ${days.map((d) => {
-                  const pct = Math.max(10, Math.round(((d.count || 0) / maxC) * 100));
-                  const barBg = d.count ? 'linear-gradient(180deg,#4f46e5,#818cf8)' : '#e2e8f0';
-                  return `
+              const pct = Math.max(10, Math.round(((d.count || 0) / maxC) * 100));
+              const barBg = d.count ? 'linear-gradient(180deg,#4f46e5,#818cf8)' : '#e2e8f0';
+              return `
                     <div style="display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end;" title="${escHtml(d.dayLabel)}: ${d.count} mtg">
                       <div style="width:100%; max-width:18px; height:${Math.round(pct * 0.28)}px; border-radius:4px 4px 2px 2px; background:${barBg};"></div>
                       <span style="font-size:9.5px; font-weight:600; color:#64748b; line-height:1;">${escHtml(d.dayLabel)}</span>
                     </div>`;
-                }).join('')}
+            }).join('')}
               </div>`;
           }
         }
@@ -3476,6 +3488,8 @@
 
         const upcoming = data.upcomingMeetings || [];
         const completed = data.completedMeetings || [];
+        const canUsePrep = Boolean(data.canUsePrep);
+        window._prepMeetings = upcoming;
         const accents = ['#4f46e5', '#22c55e', '#a855f7', '#0ea5e9'];
         const renderRow = (m, idx, isNext, isCompleted = false) => {
           const names = (m.attendees || []).map((a) => a.name || a.email).filter(Boolean);
@@ -3492,6 +3506,12 @@
           const joinHtml = (!isCompleted && m.joinUrl)
             ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer">🎥 Join</a>`
             : '';
+          const prepHtml = (!isCompleted && canUsePrep && m.hasExternalAttendee)
+            ? `<button type="button" onclick="runMeetingPrep(${idx})" style="padding:4px 9px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">✨ Prep</button>`
+            : '';
+          const actionsHtml = (joinHtml || prepHtml)
+            ? `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0;">${joinHtml}${prepHtml}</div>`
+            : '';
           const borderCol = isCompleted ? '#cbd5e1' : accents[idx % accents.length];
           const extraStyle = isCompleted ? 'opacity:0.72; background:#f8fafc;' : '';
           return `
@@ -3501,7 +3521,7 @@
                 <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
                 <div class="upcoming-people">👥 ${escHtml(who)}</div>
               </div>
-              ${joinHtml}
+              ${actionsHtml}
             </div>`;
         };
 
@@ -3533,6 +3553,57 @@
       } catch (e) {
         listEl.innerHTML = '<div style="font-size:12px; color:#94a3b8;">Could not load schedule.</div>';
       }
+    }
+
+    async function runMeetingPrep(idx) {
+      const m = (window._prepMeetings || [])[idx];
+      if (!m) return;
+      if (typeof switchTab === 'function') switchTab('chat');
+      const botBubble = createBotMessageBlock();
+      botBubble.innerHTML = `<div class="thinking-row"><span class="spinner"></span><span>✨ Preparing brief for <strong>${escHtml(m.subject)}</strong>...</span></div>`;
+      const chatWrap = document.getElementById('chatWrap');
+      if (chatWrap) chatWrap.scrollTop = chatWrap.scrollHeight;
+      try {
+        const res = await fetch('/api/meeting-prep', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userEmail: activeUserEmail || '',
+            userName: activeUserName || '',
+            subject: m.subject || 'Upcoming Meeting',
+            timeLabel: m.timeLabel || '',
+            attendees: m.attendees || [],
+            bodyPreview: m.bodyPreview || '',
+          }),
+        });
+        const data = await res.json();
+        if (!data.success) {
+          botBubble.innerHTML = `⚠️ ${escHtml(data.error || 'Could not generate pre-meeting brief.')}`;
+          return;
+        }
+        const sec = (icon, title, list) => {
+          if (!list || !list.length) return '';
+          return `
+            <div style="margin-top:8px;">
+              <div style="font-size:12.5px;font-weight:700;color:#0f172a;">${icon} ${escHtml(title)}</div>
+              <ul style="margin:4px 0 0 18px;padding:0;color:#334155;font-size:12.5px;line-height:1.5;">
+                ${list.map((b) => `<li style="margin-bottom:2px;">${escHtml(b)}</li>`).join('')}
+              </ul>
+            </div>`;
+        };
+        botBubble.innerHTML = `
+          <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">
+            ✨ Pre-Meeting Brief — ${escHtml(data.subject || m.subject)}
+          </div>
+          ${m.timeLabel ? `<div style="font-size:11.5px;color:#64748b;margin-bottom:4px;">🕒 ${escHtml(m.timeLabel)}</div>` : ''}
+          ${sec('📌', 'Key Context (From Recent Emails):', data.keyContext)}
+          ${sec('⚠️', 'Pending Action Items:', data.pendingActions)}
+          ${sec('💬', 'Suggested Talking Points:', data.talkingPoints)}
+        `;
+      } catch (err) {
+        botBubble.innerHTML = `⚠️ Could not load Pre-Meeting Brief right now.`;
+      }
+      if (chatWrap) chatWrap.scrollTop = chatWrap.scrollHeight;
     }
 
     function showReplyStatus(msg, isError) {
@@ -3619,18 +3690,18 @@
           return `
             <div style="font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.4px; margin:6px 0 4px;">${title}</div>
             ${list.map((person) => {
-              const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-              const sub = isToday ? 'Today 🎉' : `${escHtml(person.dateLabel)} (In ${person.daysUntil}d)`;
-              const wishBtn = person.email
-                ? `<button type="button" onclick="closeBirthdayDropdown(); openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')" style="padding:5px 11px; border-radius:8px; border:none; background:#4f46e5; color:#fff; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap;">Wish</button>`
-                : '';
-              const avatarHtml = person.email
-                ? `<div style="width:30px; height:30px; border-radius:50%; overflow:hidden; flex-shrink:0; border:1.5px solid #c7d2fe; background:#eef2ff; position:relative;">
+            const initials = String(person.name || 'TM').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+            const sub = isToday ? 'Today 🎉' : `${escHtml(person.dateLabel)} (In ${person.daysUntil}d)`;
+            const wishBtn = person.email
+              ? `<button type="button" onclick="closeBirthdayDropdown(); openBirthdayWishModal('${escHtml(person.name).replace(/'/g, "\\'")}', '${escHtml(person.email).replace(/'/g, "\\'")}')" style="padding:5px 11px; border-radius:8px; border:none; background:#4f46e5; color:#fff; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap;">Wish</button>`
+              : '';
+            const avatarHtml = person.email
+              ? `<div style="width:30px; height:30px; border-radius:50%; overflow:hidden; flex-shrink:0; border:1.5px solid #c7d2fe; background:#eef2ff; position:relative;">
                      <img src="/api/user-photo?email=${encodeURIComponent(person.email)}" alt="${escHtml(initials)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
                      <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; color:#4338ca; font-size:10.5px; font-weight:700;">${escHtml(initials)}</div>
                    </div>`
-                : `<div style="width:30px; height:30px; border-radius:50%; background:#eef2ff; color:#4338ca; font-size:10.5px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${escHtml(initials)}</div>`;
-              return `
+              : `<div style="width:30px; height:30px; border-radius:50%; background:#eef2ff; color:#4338ca; font-size:10.5px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${escHtml(initials)}</div>`;
+            return `
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #f1f5f9;">
                   <div style="display:flex; align-items:center; gap:9px; min-width:0;">
                     ${avatarHtml}
@@ -3641,7 +3712,7 @@
                   </div>
                   ${wishBtn}
                 </div>`;
-            }).join('')}`;
+          }).join('')}`;
         };
         dd.innerHTML = renderSection("Today's Birthdays", todayList, true) + renderSection('Upcoming Birthdays', upcomingList, false);
       }
