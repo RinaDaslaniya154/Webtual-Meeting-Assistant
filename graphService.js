@@ -510,10 +510,23 @@ class GraphService {
       }
     }
 
-    // Deduplicate & cap at 100 members (Graph getSchedule batches 20 per call)
+    const isSystemAccount = (p) => {
+      const mailLocal = String(p.mail || '').split('@')[0].toLowerCase();
+      const disp = String(p.displayName || '').trim().toLowerCase();
+      if (/^(bounce|hello|hr|licenses|closingcall|connectwebtualglobal|contact|contactus|kirc_.*|marketing|marketplace|mscopilot|mt|noreply|sales|salesagent|support|svcautomation|webtualseo|webtualtechnologiespvtltd|zohoaccount)$/i.test(mailLocal)) {
+        return true;
+      }
+      if (/^(bounce@|closing call|connect webtual|contact|contactus|hello$|hr webtual|kirc_|licenses|marketing|marketplace|ms copilot|migration test|noreply|sales$|sales agent|24x7support|svc automation|webtual seo|webtual technologies|zohoaccount)/i.test(disp)) {
+        return true;
+      }
+      return false;
+    };
+
+    // Deduplicate & cap at 100 real employees (Graph getSchedule batches 20 per call)
     const seen = new Set();
     const list = [];
     for (const p of targetPeople) {
+      if (isSystemAccount(p)) continue;
       const mail = String(p.mail || '').trim();
       const low = mail.toLowerCase();
       if (!low || seen.has(low)) continue;
