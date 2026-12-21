@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://res.cdn.office.net/teams-js/2.22.0/js/MicrosoftTeams.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
       --bg: #ffffff;
@@ -2312,7 +2313,8 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <select id="excelSheetSelect" onchange="reanalyzeExcelSheet(this.value)" style="display:none;padding:7px 10px;border-radius:9px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:600;background:#fff;"></select>
               <button class="btn-primary" onclick="triggerExcelUpload()">📤 Upload Excel File</button>
-              <button class="btn-outline" id="excelPrintBtn" onclick="window.print()" style="display:none;">🖨️ Print / PDF</button>
+              <button class="btn-outline" id="excelPdfBtn" onclick="downloadExcelPdf()" style="display:none;">📄 Download PDF</button>
+              <button class="btn-outline" id="excelHtmlBtn" onclick="downloadExcelHtml()" style="display:none;">🌐 Download HTML</button>
             </div>
           </div>
           <div id="excelResultArea">
@@ -4003,8 +4005,10 @@
         } else if (sheetSel) {
           sheetSel.style.display = 'none';
         }
-        const printBtn = document.getElementById('excelPrintBtn');
-        if (printBtn) printBtn.style.display = 'inline-flex';
+        const pdfBtn = document.getElementById('excelPdfBtn');
+        const htmlBtn = document.getElementById('excelHtmlBtn');
+        if (pdfBtn) pdfBtn.style.display = 'inline-flex';
+        if (htmlBtn) htmlBtn.style.display = 'inline-flex';
         renderExcelDashboard(data);
       } catch (err) {
         box.innerHTML = `<div class="cap-card" style="border-color:#fecaca;color:#b91c1c;">⚠️ Error: ${escHtml(err.message)}</div>`;
@@ -4138,6 +4142,81 @@
         out.innerHTML = data.success ? formatMd(data.answer) : `⚠️ ${escHtml(data.error || 'Error')}`;
       } catch (err) {
         out.innerHTML = `⚠️ ${escHtml(err.message)}`;
+      }
+    }
+
+    function _excelSafeBaseName() {
+      const base = String(_excelAnalysis?.fileName || 'Excel-Report').replace(/\.[^.]+$/, '');
+      const sheet = String(_excelAnalysis?.activeSheet || '').replace(/[^a-z0-9_-]+/gi, '_');
+      return `${base}${sheet ? '-' + sheet : ''}-Report`;
+    }
+
+    function downloadExcelHtml() {
+      if (!_excelAnalysis) return;
+      const root = document.getElementById('excelResultArea');
+      if (!root) return;
+      const clone = root.cloneNode(true);
+      const origCanvases = root.querySelectorAll('canvas');
+      const cloneCanvases = clone.querySelectorAll('canvas');
+      origCanvases.forEach((cv, i) => {
+        if (!cloneCanvases[i]) return;
+        const img = document.createElement('img');
+        img.src = cv.toDataURL('image/png');
+        img.style.width = '100%';
+        img.style.height = 'auto';
+        img.style.display = 'block';
+        cloneCanvases[i].parentNode.replaceChild(img, cloneCanvases[i]);
+      });
+      const askInput = clone.querySelector('#excelAskInput');
+      if (askInput && askInput.parentNode) askInput.parentNode.remove();
+
+      const fullHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escHtml(_excelAnalysis.title || _excelAnalysis.fileName)}</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 28px; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">${clone.innerHTML}</div>
+</body>
+</html>`;
+      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${_excelSafeBaseName()}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function downloadExcelPdf() {
+      if (!_excelAnalysis) return;
+      const root = document.getElementById('excelResultArea');
+      if (!root) return;
+      if (typeof window.html2pdf !== 'function') {
+        window.print();
+        return;
+      }
+      const btn = document.getElementById('excelPdfBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Generating PDF...'; }
+      try {
+        await window.html2pdf().set({
+          margin: [8, 8, 8, 8],
+          filename: `${_excelSafeBaseName()}.pdf`,
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+        }).from(root).save();
+      } catch (err) {
+        window.print();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '📄 Download PDF'; }
       }
     }
   </script>
