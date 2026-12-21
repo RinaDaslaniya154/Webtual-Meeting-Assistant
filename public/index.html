@@ -2186,14 +2186,14 @@
             </div>
 
             <div class="cap-pro-card c-blue">
-              <div class="cap-ico-box blue">🕒</div>
+              <div class="cap-ico-box blue">🌍</div>
               <div class="cap-pro-body">
                 <div class="cap-pro-top">
-                  <div class="cap-pro-title">Common Free Slots</div>
-                  <span class="cap-badge cb-blue">⚡ Smart Availability</span>
+                  <div class="cap-pro-title">Multi-Timezone Free Slots</div>
+                  <span class="cap-badge cb-blue">⚡ Outlook Hours</span>
                 </div>
-                <div class="cap-pro-desc">Find merged free availability across multiple team members for today,
-                  tomorrow, or any future date.</div>
+                <div class="cap-pro-desc">Find common 15-min+ free slots across IST, CST, PST &amp; global teams using
+                  each member's live Outlook Working Hours &amp; Lunch/OOF blocks.</div>
                 <button class="cap-try-btn" onclick="prefillPrompt('Find common free slots today for ')">Try Now
                   →</button>
               </div>
@@ -2206,10 +2206,36 @@
                   <div class="cap-pro-title">1-Click Teams Booking</div>
                   <span class="cap-badge cb-peach">🚀 Quick Action</span>
                 </div>
-                <div class="cap-pro-desc">Select any free slot, pick exact Start Time &amp; Duration, and automatically
-                  send Outlook + Teams invites.</div>
+                <div class="cap-pro-desc">Select any free slot, pick exact Start Time &amp; Duration, reschedule,
+                  cancel, or update attendees with automatic Outlook + Teams invites.</div>
                 <button class="cap-try-btn" onclick="prefillPrompt('Book a 30 min Teams meeting today at ')">Try Now
                   →</button>
+              </div>
+            </div>
+
+            <div class="cap-pro-card c-mint">
+              <div class="cap-ico-box mint">📧</div>
+              <div class="cap-pro-body">
+                <div class="cap-pro-top">
+                  <div class="cap-pro-title">Copilot Daily Email Summary</div>
+                  <span class="cap-badge cb-mint">✨ AI Briefing</span>
+                </div>
+                <div class="cap-pro-desc">Executive Today (24h) &amp; Last 7 Days inbox briefing with Priority Action
+                  tables, Team Progress, and 1-click AI Reply Drafts.</div>
+                <button class="cap-try-btn" onclick="switchTab('email-summary')">Open Summary →</button>
+              </div>
+            </div>
+
+            <div class="cap-pro-card c-purple">
+              <div class="cap-ico-box purple">✨</div>
+              <div class="cap-pro-body">
+                <div class="cap-pro-top">
+                  <div class="cap-pro-title">Executive Pre-Meeting Prep</div>
+                  <span class="cap-badge cb-green">👔 CEO &amp; Leads</span>
+                </div>
+                <div class="cap-pro-desc">Generates a 10-second brief from recent client/vendor emails &amp; invite
+                  agendas before external calls (available for CEO &amp; Managers).</div>
+                <button class="cap-try-btn" onclick="switchTab('chat')">View in Chat →</button>
               </div>
             </div>
 
@@ -2220,8 +2246,8 @@
                   <div class="cap-pro-title">Org Hierarchy Security</div>
                   <span class="cap-badge cb-mint">🔒 Secure Access</span>
                 </div>
-                <div class="cap-pro-desc">Enforces Microsoft 365 Manager → Direct Reports policy so schedules stay
-                  private to authorized leads.</div>
+                <div class="cap-pro-desc">Enforces Microsoft 365 Manager → Direct Reports policy so private schedules
+                  &amp; executive prep stay protected for authorized leads.</div>
                 <button class="cap-try-btn" onclick="ask('Show my team hierarchy')">Try Now →</button>
               </div>
             </div>
@@ -2233,14 +2259,15 @@
       <section id="tab-about" class="tab-pane">
         <div class="info-wrap">
           <div class="info-h">About Meeting Assistant</div>
-          <p class="info-p">Built by Webtual Technologies as a Microsoft Teams Personal App powered by Gemini AI and
-            Microsoft Graph API.</p>
-          <div class="cap-card" style="max-width:480px;">
-            <div class="cap-title">Version &amp; Status</div>
-            <div class="cap-desc">
-              • <strong>Version:</strong> 1.0.0<br>
-              • <strong>Integration:</strong> Microsoft Graph (Calendars, Users, OnlineMeetings, Mail)<br>
-              • <strong>Timezone:</strong> India Standard Time (IST)
+          <p class="info-p">Built by Webtual Technologies as a Microsoft Teams Personal App powered by Azure OpenAI
+            (<code>gpt-4.1-mini</code>) and Microsoft Graph API.</p>
+          <div class="cap-card" style="max-width:540px;">
+            <div class="cap-title">Version &amp; Architecture</div>
+            <div class="cap-desc" style="line-height:1.7;">
+              • <strong>Version:</strong> 1.0.3<br>
+              • <strong>AI Engine:</strong> Azure OpenAI (Tool Calling, Email Briefing &amp; Pre-Meeting Prep)<br>
+              • <strong>Integration:</strong> Microsoft Graph v1.0 (Calendars, Schedule, Users, OnlineMeetings, Mail)<br>
+              • <strong>Timezone:</strong> Dynamic Multi-Timezone (IST, CST, PST, Global) + Live Outlook Working Hours
             </div>
           </div>
         </div>
