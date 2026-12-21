@@ -313,11 +313,15 @@ class MeetingBrain {
       const includeMe = Boolean(args.includeMe);
       const res = await graphService.findCommonFreeSlots(emails, args.date || 'today', args.durationMinutes || 15, organizerEmail, includeMe, tz);
       const whSummary = (res.workingHoursInfo || [])
-        .map((w) => `${w.user.split('@')[0]} (${w.startTime}–${w.endTime} ${w.tzLabel}${w.isWorkingDay ? '' : ', Off-day'})`)
+        .map((w) => {
+          const emp = resolved.find((r) => r.mail.toLowerCase() === String(w.user || '').toLowerCase());
+          const label = emp ? emp.displayName : w.user.split('@')[0];
+          return `${label} (${w.startTime}–${w.endTime} ${w.tzLabel}${w.isWorkingDay ? '' : ', Off-day'})`;
+        })
         .join(', ');
       if (!res.freeSlots.length) {
         return {
-          reply: `⚠️ No common ${args.durationMinutes || 30}-min free slots found on **${res.date}** for **${names.join(', ')}**.${whSummary ? `\n\n🕒 *Outlook Working Hours:* ${whSummary}` : ''}`,
+          reply: `⚠️ No common ${args.durationMinutes || 30}-min free slots found on **${res.date}** for **${names.join(', ')}**.${whSummary ? `\n\n🕒 *Working Hours:* ${whSummary}` : ''}`,
         };
       }
       return {
