@@ -1511,6 +1511,8 @@ class GraphService {
           end: e.end,
           timeLabel: `${this.formatTimeIst(e.start, iana)} – ${this.formatTimeIst(e.end, iana)} (${tzLabel})`,
           organizer: e.organizer,
+          organizerEmail: e.organizerEmail || targetEmail,
+          attendees: (e.attendees || []).map((a) => ({ name: a.name || a.email || '', email: a.email || '' })),
           attendeesCount: e.attendees.length,
           joinUrl: e.joinUrl,
         }));
@@ -1544,6 +1546,11 @@ class GraphService {
           end: endIso,
           timeLabel: `${this.formatTimeIst(startIso, iana)} – ${this.formatTimeIst(endIso, iana)} (${tzLabel})`,
           organizer: e.organizer?.emailAddress?.name || targetEmail,
+          organizerEmail: e.organizer?.emailAddress?.address || targetEmail,
+          attendees: (e.attendees || []).map((a) => ({
+            name: a.emailAddress?.name || a.emailAddress?.address || '',
+            email: a.emailAddress?.address || '',
+          })).filter((a) => a.email || a.name),
           attendeesCount: (e.attendees || []).length || 1,
           joinUrl: e.onlineMeeting?.joinUrl || null,
         };
