@@ -295,13 +295,6 @@ app.post('/api/meeting-prep', async (req, res) => {
   try {
     const { userEmail, userName, subject, timeLabel, attendees, bodyPreview } = req.body || {};
     const targetEmail = userEmail || graphService.defaultOrganizer;
-    const allowed = await graphService.canUseMeetingPrep(targetEmail);
-    if (!allowed) {
-      return res.status(403).json({
-        success: false,
-        error: 'Pre-Meeting Prep is available only for CEO & Managers.',
-      });
-    }
     const prep = await meetingBrain.generateMeetingPrep({
       userEmail: targetEmail,
       userName: userName || '',
