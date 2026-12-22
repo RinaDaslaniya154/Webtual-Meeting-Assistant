@@ -1307,6 +1307,62 @@ Rules: Use ONLY real facts from the emails/agenda above. Keep each bullet under 
       talkingPoints: ['Discuss open items from recent email threads and align on next steps.'],
     };
   }
+
+  async generateCallTranscriptSummary({ userEmail, subject = '', timeLabel = '', joinUrl = '', organizerEmail = '' }) {
+    const tr = await graphService.getMeetingTranscriptText(userEmail, { subject, joinUrl, organizerEmail });
+    if (!tr.available) {
+      return {
+        hasTranscript: false,
+        reason: tr.reason,
+        message: tr.message,
+        subject,
+        timeLabel,
+      };
+    }
+
+    if (this.isAzureOpenAI) {
+      try {
+        const prompt = `Summarize this Microsoft Teams meeting call transcript into crisp executive bullet points.
+Meeting: ${subject} (${timeLabel})
+Transcript:
+${tr.transcriptText}
+
+Return ONLY valid JSON (no markdown fences):
+{
+  "discussionPoints": ["2 to 4 crisp key discussion bullets"],
+  "decisions": ["1 to 3 decisions made (or empty array if none)"],
+  "actionItems": ["1 to 4 action items with owner name if mentioned"]
+}`;
+        const msg = await this._callAzureOpenAI(
+          [
+            { role: 'system', content: 'You are an executive Teams meeting transcript summarizer. Return ONLY valid JSON.' },
+            { role: 'user', content: prompt },
+          ],
+          { response_format: { type: 'json_object' }, timeout: 20000 }
+        );
+        const parsed = JSON.parse((msg?.content || '').replace(/```json|```/gi, '').trim());
+        return {
+          hasTranscript: true,
+          subject,
+          timeLabel,
+          discussionPoints: Array.isArray(parsed.discussionPoints) ? parsed.discussionPoints.filter(Boolean) : [],
+          decisions: Array.isArray(parsed.decisions) ? parsed.decisions.filter(Boolean) : [],
+          actionItems: Array.isArray(parsed.actionItems) ? parsed.actionItems.filter(Boolean) : [],
+        };
+      } catch (err) {
+        console.warn('Azure OpenAI transcript summary failed:', err.message);
+      }
+    }
+
+    return {
+      hasTranscript: true,
+      subject,
+      timeLabel,
+      discussionPoints: tr.transcriptText.split('\n').slice(0, 4),
+      decisions: [],
+      actionItems: [],
+    };
+  }
 }
 
 module.exports = new MeetingBrain();

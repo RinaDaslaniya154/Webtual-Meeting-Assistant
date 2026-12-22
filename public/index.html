@@ -3653,24 +3653,27 @@
               ? `<span class="upcoming-next-pill"><span style="width:5px;height:5px;border-radius:50%;background:#ffffff;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
               : '');
           const joinHtml = (!isCompleted && m.joinUrl)
-            ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer">🎥 Join</a>`
+            ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer" style="flex-shrink:0;">🎥 Join</a>`
             : '';
-          const prepHtml = (!isCompleted)
-            ? `<button type="button" onclick="runMeetingPrep(${idx})" style="padding:4px 9px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">✨ Prep</button>`
-            : '';
-          const actionsHtml = (joinHtml || prepHtml)
-            ? `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0;">${joinHtml}${prepHtml}</div>`
+          const summaryBtnsHtml = (!isCompleted)
+            ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                 <button type="button" onclick="runCallSummary(${idx})" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">🎙️ Call Summary</button>
+                 <button type="button" onclick="runMeetingPrep(${idx})" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">📧 Email Summary</button>
+               </div>`
             : '';
           const borderCol = isCompleted ? '#cbd5e1' : accents[idx % accents.length];
           const extraStyle = isCompleted ? 'opacity:0.72; background:#f8fafc;' : '';
           return `
-            <div class="upcoming-item${isNext && !isCompleted ? ' is-next' : ''}" style="border-left-color:${borderCol}; ${extraStyle}">
-              <div style="min-width:0; flex:1;">
-                <div class="upcoming-time">${escHtml(cleanTime)}${statusBadge}</div>
-                <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
-                <div class="upcoming-people">👥 ${escHtml(who)}</div>
+            <div class="upcoming-item${isNext && !isCompleted ? ' is-next' : ''}" style="display:block; border-left-color:${borderCol}; ${extraStyle}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="min-width:0; flex:1;">
+                  <div class="upcoming-time">${escHtml(cleanTime)}${statusBadge}</div>
+                  <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
+                  <div class="upcoming-people">👥 ${escHtml(who)}</div>
+                </div>
+                ${joinHtml}
               </div>
-              ${actionsHtml}
+              ${summaryBtnsHtml}
             </div>`;
         };
 
@@ -3742,7 +3745,7 @@
         };
         botBubble.innerHTML = `
           <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">
-            ✨ Pre-Meeting Brief — ${escHtml(data.subject || m.subject)}
+            📧 Email Summary — ${escHtml(data.subject || m.subject)}
           </div>
           ${m.timeLabel ? `<div style="font-size:11.5px;color:#64748b;margin-bottom:4px;">🕒 ${escHtml(m.timeLabel)}</div>` : ''}
           ${sec('📌', 'Key Context (From Recent Emails):', data.keyContext)}
@@ -3750,7 +3753,65 @@
           ${sec('💬', 'Suggested Talking Points:', data.talkingPoints)}
         `;
       } catch (err) {
-        botBubble.innerHTML = `⚠️ Could not load Pre-Meeting Brief right now.`;
+        botBubble.innerHTML = `⚠️ Could not load Email Summary right now.`;
+      }
+      if (chatWrap) chatWrap.scrollTop = chatWrap.scrollHeight;
+    }
+
+    async function runCallSummary(idx) {
+      const m = (window._prepMeetings || [])[idx];
+      if (!m) return;
+      if (typeof switchTab === 'function') switchTab('chat');
+      const botBubble = createBotMessageBlock();
+      botBubble.innerHTML = `<div class="thinking-row"><span class="spinner"></span><span>🎙️ Fetching previous call transcript for <strong>${escHtml(m.subject)}</strong>...</span></div>`;
+      const chatWrap = document.getElementById('chatWrap');
+      if (chatWrap) chatWrap.scrollTop = chatWrap.scrollHeight;
+      try {
+        const res = await fetch('/api/meeting-call-summary', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userEmail: activeUserEmail || '',
+            subject: m.subject || 'Meeting',
+            timeLabel: m.timeLabel || '',
+            joinUrl: m.joinUrl || '',
+            organizerEmail: m.organizerEmail || '',
+          }),
+        });
+        const data = await res.json();
+        if (!data.success) {
+          botBubble.innerHTML = `⚠️ ${escHtml(data.error || 'Could not load call summary.')}`;
+          return;
+        }
+        if (!data.hasTranscript) {
+          botBubble.innerHTML = `
+            <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">🎙️ Last Call Summary — ${escHtml(data.subject || m.subject)}</div>
+            <div style="font-size:12.5px;color:#475569;line-height:1.5;margin-bottom:8px;">ℹ️ ${escHtml(data.message || 'No call transcript available.')}</div>
+            <button type="button" onclick="runMeetingPrep(${idx})" style="padding:5px 11px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">📧 View Email Summary Instead</button>
+          `;
+          return;
+        }
+        const sec = (icon, title, list) => {
+          if (!list || !list.length) return '';
+          return `
+            <div style="margin-top:8px;">
+              <div style="font-size:12.5px;font-weight:700;color:#0f172a;">${icon} ${escHtml(title)}</div>
+              <ul style="margin:4px 0 0 18px;padding:0;color:#334155;font-size:12.5px;line-height:1.5;">
+                ${list.map((b) => `<li style="margin-bottom:2px;">${escHtml(b)}</li>`).join('')}
+              </ul>
+            </div>`;
+        };
+        botBubble.innerHTML = `
+          <div style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">
+            🎙️ Last Meeting Call Summary — ${escHtml(data.subject || m.subject)}
+          </div>
+          ${m.timeLabel ? `<div style="font-size:11.5px;color:#64748b;margin-bottom:4px;">🕒 ${escHtml(m.timeLabel)}</div>` : ''}
+          ${sec('📌', 'Key Discussion Points:', data.discussionPoints)}
+          ${sec('✅', 'Decisions Made:', data.decisions)}
+          ${sec('📝', 'Action Items:', data.actionItems)}
+        `;
+      } catch (err) {
+        botBubble.innerHTML = `⚠️ Could not load Call Summary right now.`;
       }
       if (chatWrap) chatWrap.scrollTop = chatWrap.scrollHeight;
     }

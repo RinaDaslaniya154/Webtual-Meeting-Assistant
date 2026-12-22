@@ -1061,6 +1061,112 @@ class GraphService {
     return { success: true, attendees: updatedList, mode: 'live' };
   }
 
+  _cleanVttTranscript(vttText) {
+    return String(vttText || '')
+      .replace(/^WEBVTT\s*/i, '')
+      .replace(/\d{2}:\d{2}:\d{2}\.\d+\s*-->\s*\d{2}:\d{2}:\d{2}\.\d+[^\n]*/g, '')
+      .replace(/<v\s+([^>]+)>/gi, '$1: ')
+      .replace(/<\/v>/gi, '')
+      .replace(/<[^>]+>/g, '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !/^[0-9a-f-]{16,}$/i.test(l) && !/^\d+$/.test(l))
+      .join('\n')
+      .trim();
+  }
+
+  async getMeetingTranscriptText(userEmail, { subject = '', joinUrl = '', organizerEmail = '' } = {}) {
+    const targetEmail = (userEmail || this.defaultOrganizer).trim();
+    if (!this.isConfigured) {
+      return {
+        available: true,
+        transcriptText: 'Avani Shah: Please review multi-timezone slots and Excel PDF/HTML export.\nRina Patel: Multi-timezone slots and Excel export are live for testing.',
+      };
+    }
+
+    const token = await this.getGraphToken();
+    const headers = { Authorization: `Bearer ${token}` };
+
+    let resolvedJoinUrl = String(joinUrl || '').trim();
+    let lookupUser = (organizerEmail || targetEmail).trim();
+
+    // If no joinUrl or we want the most recent completed meeting matching subject
+    if (subject) {
+      try {
+        const nowMs = Date.now();
+        const twoWeeksAgo = new Date(nowMs - 14 * 24 * 60 * 60 * 1000).toISOString();
+        const nowIso = new Date(nowMs).toISOString();
+        const calUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(twoWeeksAgo)}&endDateTime=${encodeURIComponent(nowIso)}&$select=subject,organizer,onlineMeeting,isOnlineMeeting,end&$orderby=end/dateTime desc&$top=30`;
+        const calRes = await axios.get(calUrl, { headers });
+        const subjLower = subject.trim().toLowerCase();
+        const pastMatch = (calRes.data.value || []).find(
+          (e) => e.onlineMeeting?.joinUrl && String(e.subject || '').trim().toLowerCase() === subjLower
+        );
+        if (pastMatch) {
+          resolvedJoinUrl = pastMatch.onlineMeeting.joinUrl;
+          lookupUser = pastMatch.organizer?.emailAddress?.address || lookupUser;
+        }
+      } catch (_) {}
+    }
+
+    if (!resolvedJoinUrl) {
+      return {
+        available: false,
+        reason: 'no_meeting_link',
+        message: 'No Microsoft Teams online meeting link was found for this meeting.',
+      };
+    }
+
+    const candidateUsers = Array.from(new Set([lookupUser, targetEmail].filter(Boolean)));
+    for (const u of candidateUsers) {
+      try {
+        const escapedUrl = resolvedJoinUrl.replace(/'/g, "''");
+        const omUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(u)}/onlineMeetings?$filter=${encodeURIComponent(`JoinWebUrl eq '${escapedUrl}'`)}`;
+        const omRes = await axios.get(omUrl, { headers });
+        const meeting = (omRes.data.value || [])[0];
+        if (!meeting?.id) continue;
+
+        const trUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(u)}/onlineMeetings/${encodeURIComponent(meeting.id)}/transcripts`;
+        const trRes = await axios.get(trUrl, { headers });
+        const transcripts = trRes.data.value || [];
+        if (!transcripts.length) {
+          return {
+            available: false,
+            reason: 'no_transcript',
+            message: 'No call transcript was found. Please make sure Transcription or Recording was turned ON during the previous Teams call.',
+          };
+        }
+        const latest = transcripts[transcripts.length - 1];
+        const contentUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(u)}/onlineMeetings/${encodeURIComponent(meeting.id)}/transcripts/${encodeURIComponent(latest.id)}/content?$format=text/vtt`;
+        const contentRes = await axios.get(contentUrl, { headers, responseType: 'text' });
+        const cleanText = this._cleanVttTranscript(contentRes.data);
+        if (!cleanText) {
+          return {
+            available: false,
+            reason: 'no_transcript',
+            message: 'Transcript file was empty for the previous call.',
+          };
+        }
+        return { available: true, transcriptText: cleanText.slice(0, 12000) };
+      } catch (err) {
+        const status = err.response?.status;
+        if (status === 403 || status === 401) {
+          return {
+            available: false,
+            reason: 'permission_required',
+            message: 'Microsoft Teams Call Transcript access requires OnlineMeetingTranscript.Read.All Admin Consent + CsApplicationAccessPolicy (Teams PowerShell) from your IT Admin.',
+          };
+        }
+      }
+    }
+
+    return {
+      available: false,
+      reason: 'no_transcript',
+      message: 'No call transcript found for the previous session (Transcription must be ON during the Teams call).',
+    };
+  }
+
   async getLastCompletedMeeting(userEmail) {
     const targetEmail = (userEmail || this.defaultOrganizer).trim();
     const nowMs = Date.now();

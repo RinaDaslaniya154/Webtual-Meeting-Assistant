@@ -309,6 +309,23 @@ app.post('/api/meeting-prep', async (req, res) => {
   }
 });
 
+app.post('/api/meeting-call-summary', async (req, res) => {
+  try {
+    const { userEmail, subject, timeLabel, joinUrl, organizerEmail } = req.body || {};
+    const targetEmail = userEmail || graphService.defaultOrganizer;
+    const summary = await meetingBrain.generateCallTranscriptSummary({
+      userEmail: targetEmail,
+      subject: subject || 'Meeting',
+      timeLabel: timeLabel || '',
+      joinUrl: joinUrl || '',
+      organizerEmail: organizerEmail || '',
+    });
+    res.json({ success: true, ...summary });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/excel-analyze', upload.single('file'), async (req, res) => {
   try {
     if (!req.file || !req.file.buffer) {
