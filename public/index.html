@@ -3645,6 +3645,10 @@
           let who = m.organizer || 'Team';
           if (names.length > 1) who = `${names[0]} +${names.length - 1}`;
           else if (names.length === 1) who = names[0];
+          const avatarPeople = (m.attendees && m.attendees.length)
+            ? m.attendees.slice(0, 3)
+            : [{ email: m.organizerEmail || activeUserEmail || '', name: m.organizer || who }];
+          const avatarStackHtml = `<span style="display:inline-flex;align-items:center;margin-right:6px;flex-shrink:0;">${avatarPeople.map((a, i) => `<span style="display:inline-flex;border-radius:50%;border:1.5px solid #ffffff;${i > 0 ? 'margin-left:-6px;' : ''}">${empAvatarHtml(a.email, a.name || who)}</span>`).join('')}</span>`;
           const cleanTime = String(m.timeLabel || '').replace(/\s*\(IST\)/i, '');
           const isNow = isNext && m.startMs && Date.now() >= m.startMs;
           const statusBadge = isCompleted
@@ -3670,7 +3674,7 @@
                 <div class="upcoming-time" style="margin:0;">${escHtml(cleanTime)}</div>
               </div>
               <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
-              <div class="upcoming-people">👥 ${escHtml(who)}</div>
+              <div class="upcoming-people" style="display:flex;align-items:center;margin-top:4px;">${avatarStackHtml}<span>${escHtml(who)}</span></div>
               ${joinHtml}
               ${summaryBtnsHtml}
             </div>`;
