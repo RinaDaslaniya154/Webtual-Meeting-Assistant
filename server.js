@@ -164,19 +164,6 @@ app.get('/api/photo/:email', async (req, res) => {
 app.post('/api/book-slot', async (req, res) => {
   try {
     const { organizerEmail, attendees, subject, startIso, endIso, includeOrganizer } = req.body;
-    const resolvedTargets = (attendees || []).length
-      ? await graphService.resolveEmployeeEmails(attendees)
-      : [];
-    const access = await graphService.checkHierarchyAccess(
-      organizerEmail,
-      resolvedTargets.length ? resolvedTargets : (attendees || [])
-    );
-    if (!access.allowed) {
-      return res.status(403).json({
-        success: false,
-        error: `Access Denied: Not authorized for ${access.unauthorized.join(', ')}`,
-      });
-    }
     const result = await graphService.bookTeamsMeeting({
       organizerEmail,
       attendeeEmails: attendees || [],

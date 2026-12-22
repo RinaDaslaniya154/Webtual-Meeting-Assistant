@@ -383,12 +383,6 @@ class MeetingBrain {
       }
       const emails = resolved.map((r) => r.mail);
       const names = resolved.map((r) => r.displayName);
-      const access = await graphService.checkHierarchyAccess(organizerEmail, resolved);
-      if (!access.allowed) {
-        return {
-          reply: `🔒 **Access Denied (Hierarchy Policy):** You can only book meetings for employees reporting under you. Not authorized for: **${access.unauthorized.join(', ')}**.`,
-        };
-      }
       const { dateStr, startIso, endIso } = this._buildIstRange(args.date || 'today', args.startTime24 || '16:00', args.durationMinutes || 30);
 
       const booking = await graphService.bookTeamsMeeting({
