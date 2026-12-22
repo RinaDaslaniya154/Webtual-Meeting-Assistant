@@ -770,13 +770,43 @@
       font-weight: 700;
       text-decoration: none;
       flex-shrink: 0;
-      transition: all 0.15s ease;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
     }
 
     .upcoming-join-btn:hover {
-      background: #4338ca;
-      color: #ffffff;
-      border-color: #4338ca;
+      background: #4338ca !important;
+      color: #ffffff !important;
+      border-color: #4338ca !important;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(79, 70, 229, 0.28);
+    }
+
+    .upcoming-join-btn:active {
+      transform: translateY(0);
+    }
+
+    .upcoming-summary-btn {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .upcoming-summary-btn.call:hover {
+      background: #f8fafc !important;
+      border-color: #94a3b8 !important;
+      color: #0f172a !important;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .upcoming-summary-btn.email:hover {
+      background: #e0e7ff !important;
+      border-color: #818cf8 !important;
+      color: #3730a3 !important;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.18);
+    }
+
+    .upcoming-summary-btn:active {
+      transform: translateY(0);
     }
 
     @media (max-width: 1080px) {
@@ -3667,8 +3697,8 @@
             : '';
           const summaryBtnsHtml = (!isCompleted)
             ? `<div style="display:flex;gap:6px;margin-top:8px;">
-                 <button type="button" onclick="runCallSummary(${idx})" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-family:inherit;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">${micSvg}<span>Call Summary</span></button>
-                 <button type="button" onclick="runMeetingPrep(${idx})" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 8px;border-radius:7px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${mailSvg}<span>Email Summary</span></button>
+                 <button type="button" class="upcoming-summary-btn call" onclick="runCallSummary(${idx})" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 8px;border-radius:7px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-family:inherit;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">${micSvg}<span>Call Summary</span></button>
+                 <button type="button" class="upcoming-summary-btn email" onclick="runMeetingPrep(${idx})" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 8px;border-radius:7px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${mailSvg}<span>Email Summary</span></button>
                </div>`
             : '';
           const borderCol = isCompleted ? '#cbd5e1' : accents[idx % accents.length];
