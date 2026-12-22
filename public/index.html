@@ -3648,31 +3648,30 @@
           const cleanTime = String(m.timeLabel || '').replace(/\s*\(IST\)/i, '');
           const isNow = isNext && m.startMs && Date.now() >= m.startMs;
           const statusBadge = isCompleted
-            ? `<span style="display:inline-flex;align-items:center;padding:1.5px 6px;border-radius:999px;background:#e2e8f0;color:#475569;font-size:9.5px;font-weight:700;margin-left:6px;">✓ Done</span>`
+            ? `<span style="display:inline-flex;align-items:center;padding:1.5px 6px;border-radius:999px;background:#e2e8f0;color:#475569;font-size:9.5px;font-weight:700;">✓ Done</span>`
             : (isNext
-              ? `<span class="upcoming-next-pill"><span style="width:5px;height:5px;border-radius:50%;background:#ffffff;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
+              ? `<span class="upcoming-next-pill" style="margin-left:0;"><span style="width:5px;height:5px;border-radius:50%;background:#ffffff;display:inline-block;"></span>${isNow ? 'Now' : 'Up Next'}</span>`
               : '');
           const joinHtml = (!isCompleted && m.joinUrl)
-            ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer" style="flex-shrink:0;">🎥 Join</a>`
+            ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;margin-top:9px;padding:7px 12px;border-radius:8px;box-sizing:border-box;">🎥 Join</a>`
             : '';
           const summaryBtnsHtml = (!isCompleted)
-            ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-                 <button type="button" onclick="runCallSummary(${idx})" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">🎙️ Call Summary</button>
-                 <button type="button" onclick="runMeetingPrep(${idx})" style="flex:1;padding:4px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">📧 Email Summary</button>
+            ? `<div style="display:flex;gap:6px;margin-top:6px;">
+                 <button type="button" onclick="runCallSummary(${idx})" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-family:inherit;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">🎙️ Call Summary</button>
+                 <button type="button" onclick="runMeetingPrep(${idx})" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">📧 Email Summary</button>
                </div>`
             : '';
           const borderCol = isCompleted ? '#cbd5e1' : accents[idx % accents.length];
           const extraStyle = isCompleted ? 'opacity:0.72; background:#f8fafc;' : '';
           return `
             <div class="upcoming-item${isNext && !isCompleted ? ' is-next' : ''}" style="display:block; border-left-color:${borderCol}; ${extraStyle}">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <div style="min-width:0; flex:1;">
-                  <div class="upcoming-time">${escHtml(cleanTime)}${statusBadge}</div>
-                  <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
-                  <div class="upcoming-people">👥 ${escHtml(who)}</div>
-                </div>
-                ${joinHtml}
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                ${statusBadge}
+                <div class="upcoming-time" style="margin:0;">${escHtml(cleanTime)}</div>
               </div>
+              <div class="upcoming-subj" title="${escHtml(m.subject)}">${escHtml(m.subject)}</div>
+              <div class="upcoming-people">👥 ${escHtml(who)}</div>
+              ${joinHtml}
               ${summaryBtnsHtml}
             </div>`;
         };
