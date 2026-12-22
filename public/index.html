@@ -3662,10 +3662,11 @@
           const joinHtml = (!isCompleted && m.joinUrl)
             ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;margin-top:9px;padding:7px 12px;border-radius:8px;box-sizing:border-box;">🎥 Join</a>`
             : '';
+          const micSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`;
           const summaryBtnsHtml = (!isCompleted)
             ? `<div style="display:flex;gap:6px;margin-top:6px;">
-                 <button type="button" onclick="runCallSummary(${idx})" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-family:inherit;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">🎙️ Call Summary</button>
-                 <button type="button" onclick="runMeetingPrep(${idx})" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">📧 Email Summary</button>
+                 <button type="button" onclick="runCallSummary(${idx})" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-family:inherit;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">${micSvg}<span>Call Summary</span></button>
+                 <button type="button" onclick="runMeetingPrep(${idx})" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#4f46e5;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">📧 Email Summary</button>
                </div>`
             : '';
           const borderCol = isCompleted ? '#cbd5e1' : accents[idx % accents.length];
