@@ -2986,7 +2986,11 @@
 
       if (isBooked) {
         const c = cards[0];
-        const attNames = (c.attendees || []).map((a) => a.name || a.email).join(', ');
+        const attList = Array.isArray(c.attendees) ? c.attendees : [];
+        const attNames = attList.map((a) => a.name || a.email).filter(Boolean).join(', ');
+        const attAvatars = attList.length
+          ? `<span style="display:inline-flex;align-items:center;margin-right:5px;flex-shrink:0;">${attList.slice(0, 4).map((a, i) => `<span style="display:inline-flex;border-radius:50%;border:1.5px solid #ffffff;${i > 0 ? 'margin-left:-6px;' : ''}">${empAvatarHtml(a.email, a.name || a.email)}</span>`).join('')}</span>`
+          : '';
         html += `
           <div class="scheduled-box" style="margin-top:0;">
             <div class="sched-head">
@@ -2998,8 +3002,7 @@
             </div>
             <div class="sched-chips">
               <span class="sched-chip">📅 ${c.timeLabel}</span>
-              ${attNames ? `<span class="sched-chip">👥 ${attNames}</span>` : ''}
-              <span class="sched-chip">🎥 Teams Meeting</span>
+              ${attNames ? `<span class="sched-chip" style="display:inline-flex;align-items:center;">${attAvatars}<span>${escHtml(attNames)}</span></span>` : ''}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
               ${c.joinUrl ? `<a class="btn-outline" href="${c.joinUrl}" target="_blank">🔗 View / Join Meeting</a>` : ''}
