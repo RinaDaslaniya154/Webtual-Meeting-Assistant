@@ -3702,8 +3702,11 @@
           const videoSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>`;
           const micSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`;
           const mailSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`;
+          const joinStyle = isNext
+            ? 'background:#4f46e5;color:#ffffff;border:1px solid #4f46e5;'
+            : 'background:#ffffff;color:#4f46e5;border:1px solid #a5b4fc;';
           const joinHtml = (!isCompleted && m.joinUrl)
-            ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:7px;background:#4f46e5;color:#ffffff;border:none;font-size:11px;font-weight:700;flex-shrink:0;">${videoSvg}<span>Join</span></a>`
+            ? `<a class="upcoming-join-btn" href="${escHtml(m.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:auto;padding:5.5px 10px;border-radius:7px;${joinStyle}font-size:11px;font-weight:700;flex-shrink:0;">${videoSvg}<span>Join</span></a>`
             : '';
           const summaryBtnsHtml = (!isCompleted)
             ? `<div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
