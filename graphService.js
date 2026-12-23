@@ -501,12 +501,17 @@ class GraphService {
         targetPeople = subs;
         scopeLabel = 'My Team';
       } else {
-        const all = await this.findEmployees('');
-        const orgDomain = (String(this.defaultOrganizer || '').split('@')[1] || '').toLowerCase();
-        targetPeople = all.filter(
-          (u) => u.isInternal !== false && (!orgDomain || String(u.mail || '').toLowerCase().endsWith(`@${orgDomain}`))
-        );
-        scopeLabel = 'Organization Team';
+        return {
+          scopeLabel: 'My Team',
+          date: dateStr,
+          timeZone: tzLabel,
+          totalCount: 0,
+          availableCount: 0,
+          busyCount: 0,
+          leaveCount: 0,
+          members: [],
+          noSubordinates: true,
+        };
       }
     }
 

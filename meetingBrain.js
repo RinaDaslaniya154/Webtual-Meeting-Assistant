@@ -297,6 +297,11 @@ class MeetingBrain {
         teamOwnerName: args.teamOwner || '',
         tz,
       });
+      if (data.noSubordinates || !Array.isArray(data.members) || !data.members.length) {
+        return {
+          reply: `👥 **${data.scopeLabel || 'My Team'} Availability — Today (${data.date})**\n\nℹ️ No direct reports found under your profile in the organization hierarchy.`,
+        };
+      }
       const defaultFilter = ['all', 'available', 'busy', 'leave'].includes(String(args.filter || '').toLowerCase())
         ? String(args.filter).toLowerCase()
         : 'all';
