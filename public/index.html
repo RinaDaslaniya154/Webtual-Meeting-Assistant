@@ -1917,10 +1917,9 @@
       </div>
       <select id="demoUserSelect" onchange="switchDemoUser()"
         style="display:none; padding:5px 9px; border-radius:8px; border:1px solid #c7d2fe; font-size:12px; background:#fff; font-weight:600;">
-        <option value="ashah@webtual.com">Ankit Shah (CEO)</option>
-        <option value="BMistri@webtual.com">Bhargav Mistri (PM)</option>
-        <option value="AVshah@webtual.com">Avani Shah (Architect)</option>
-        <option value="Rina@webtual.com">Rina Patel</option>
+        <option value="demo.ceo@example.com">Demo Executive</option>
+        <option value="demo.manager@example.com">Demo Manager</option>
+        <option value="demo.member@example.com">Demo Team Member</option>
       </select>
       <div style="position:relative; display:inline-flex; align-items:center;" id="birthdayMenuWrap">
         <button type="button" id="topBirthdayBtn" onclick="toggleBirthdayDropdown(event)"
@@ -1951,15 +1950,14 @@
         🔒</div>
       <h2 style="margin:0 0 8px; font-size:20px; color:#0f172a; font-weight:700;">Meeting Assistant</h2>
       <p style="margin:0 0 22px; font-size:13.5px; color:#475569; line-height:1.55;">
-        Sign in with your <strong>@webtual.com</strong> Microsoft account to view your personal schedule, team free
+        Sign in with your <strong>Microsoft work account</strong> to view your personal schedule, team free
         slots, and email summary.
       </p>
       <a href="/auth/login"
         style="display:inline-flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:12px 18px; border-radius:12px; background:#4f46e5; color:#fff; font-weight:600; font-size:14px; text-decoration:none; box-shadow:0 6px 18px rgba(79,70,229,0.28);">
         <span>🔐 Sign in with Microsoft</span>
       </a>
-      <p style="margin:14px 0 0; font-size:11.5px; color:#94a3b8;">Protected by Microsoft Entra ID &amp; Webtual
-        Organization Access</p>
+      <p style="margin:14px 0 0; font-size:11.5px; color:#94a3b8;">Protected by Microsoft Entra ID &amp; Organization Access</p>
     </div>
   </div>
 
@@ -2558,9 +2556,10 @@
           document.getElementById('authGate').style.display = 'flex';
           return;
         } else {
-          activeUserEmail = st.defaultOrganizer || 'ashah@webtual.com';
+          activeUserEmail = st.defaultOrganizer || 'demo.ceo@example.com';
           const sel = document.getElementById('demoUserSelect');
           sel.style.display = 'inline-block';
+          if (st.defaultOrganizer && sel.options[0]) sel.options[0].value = st.defaultOrganizer;
           activeUserEmail = sel.value;
         }
         updateTopUserAvatar(activeUserEmail, activeUserName);
