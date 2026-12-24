@@ -930,7 +930,7 @@ Rules:
       mode,
       range,
       dateLabel,
-      greeting: parsed.greeting || `Hi ${firstName},\nHere is your Outlook email summary ${range === '7d' ? 'for the last 7 days' : 'for today'}, focusing on important client communications, project updates, pending actions, and follow-ups.`,
+      greeting: parsed.greeting || `Hi ${firstName},\nHere is your Outlook email summary for today, focusing on important client communications, project updates, pending actions, and follow-ups.`,
       confidentialNote: parsed.confidentialNote || 'As requested, confidential invoice amounts and financial figures are excluded.',
       priorityGroups: priorityGroups.map((g) => ({
         emoji: g.emoji || '🔴',
@@ -997,20 +997,14 @@ Rules:
       return { mode, range, dateLabel, priorityGroups: [], actionList: [], sections: [], items: [] };
     }
 
-    const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const todayEmails = emails.filter((e) => e.isToday);
     let sourceEmails;
-    let effectiveRange = range;
-    if (range === '7d') {
-      const weekEmails = emails.filter((e) => new Date(e.receivedAt).getTime() >= sevenDaysAgoMs);
-      sourceEmails = (weekEmails.length ? weekEmails : emails).slice(0, 25);
+    let effectiveRange = 'today';
+    if (todayEmails.length >= 2) {
+      sourceEmails = todayEmails.slice(0, 20);
     } else {
-      if (todayEmails.length >= 2) {
-        sourceEmails = todayEmails.slice(0, 20);
-      } else {
-        sourceEmails = emails.slice(0, 15);
-        effectiveRange = 'recent';
-      }
+      sourceEmails = emails.slice(0, 15);
+      effectiveRange = 'recent';
     }
 
     const compact = sourceEmails.map((e, i) => ({
@@ -1023,10 +1017,10 @@ Rules:
       body: e.bodyText || e.preview,
     }));
     const emailPrompt = `You are Microsoft Copilot creating an executive "Your Daily Email Summary" for ${firstName} at Webtual Technologies.
-Time scope: ${effectiveRange === '7d' ? 'Last 7 Days' : effectiveRange === 'today' ? 'Today' : 'Recent Inbox Messages'}.
+Time scope: ${effectiveRange === 'today' ? 'Today' : 'Recent Inbox Messages'}.
 Return ONLY valid JSON (no markdown fences) matching this exact Microsoft Copilot Daily Email Summary structure:
 {
-  "greeting": "Hi ${firstName},\\nHere is your Outlook email summary ${effectiveRange === '7d' ? 'for the last 7 days' : 'for today'}, focusing on important client communications, project updates, pending actions, and follow-ups.",
+  "greeting": "Hi ${firstName},\\nHere is your Outlook email summary for today, focusing on important client communications, project updates, pending actions, and follow-ups.",
   "confidentialNote": "As requested, confidential invoice amounts and financial figures are excluded.",
   "priorityGroups": [
     {

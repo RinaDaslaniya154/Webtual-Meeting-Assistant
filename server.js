@@ -246,8 +246,7 @@ app.get('/api/email-summary', async (req, res) => {
   try {
     const userEmail = req.query.userEmail || graphService.defaultOrganizer;
     const userName = req.query.userName || '';
-    const range = req.query.range === '7d' ? '7d' : 'today';
-    const data = await meetingBrain.summarizeImportantEmails(userEmail, userName, range);
+    const data = await meetingBrain.summarizeImportantEmails(userEmail, userName);
     res.json({ success: true, ...data });
   } catch (err) {
     const status = err.response?.status || 500;

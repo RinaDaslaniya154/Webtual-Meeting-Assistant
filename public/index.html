@@ -2285,7 +2285,7 @@
                   <div class="cap-pro-title">Copilot Daily Email Summary</div>
                   <span class="cap-badge cb-mint">✨ AI Briefing</span>
                 </div>
-                <div class="cap-pro-desc">Executive Today (24h) &amp; Last 7 Days inbox briefing with Priority Action
+                <div class="cap-pro-desc">Executive Today (24h) inbox briefing with Priority Action
                   tables, Team Progress, and 1-click AI Reply Drafts.</div>
                 <button class="cap-try-btn" onclick="switchTab('email-summary')">Open Summary →</button>
               </div>
@@ -2630,18 +2630,11 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    let _emailSummaryRange = 'today';
-
-    function setEmailSummaryRange(r) {
-      _emailSummaryRange = r === '7d' ? '7d' : 'today';
-      loadEmailSummary();
-    }
-
     async function loadEmailSummary() {
       const box = document.getElementById('emailList');
       box.innerHTML = '<div class="email-loading"><span class="spinner"></span><span>Analyzing your Outlook inbox...</span></div>';
       try {
-        const res = await fetch('/api/email-summary?userEmail=' + encodeURIComponent(activeUserEmail || '') + '&userName=' + encodeURIComponent(activeUserName || '') + '&range=' + encodeURIComponent(_emailSummaryRange));
+        const res = await fetch('/api/email-summary?userEmail=' + encodeURIComponent(activeUserEmail || '') + '&userName=' + encodeURIComponent(activeUserName || ''));
         const data = await res.json();
         if (!data.success) {
           box.innerHTML = `<div class="cap-card" style="border-color:#fecaca;color:#b91c1c;">⚠️ ${escHtml(data.error || 'Could not load emails')}</div>`;
@@ -2660,10 +2653,7 @@
 
         const prioDot = (p) => /high/i.test(p) ? '🔴' : /medium/i.test(p) ? '🟠' : (/low/i.test(p) ? '⚪' : '🟢');
         const rangeToggleHtml = `
-          <div style="display:inline-flex;background:#f1f5f9;padding:3px;border-radius:10px;border:1px solid #e2e8f0;">
-            <button type="button" onclick="setEmailSummaryRange('today')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === 'today' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === 'today' ? '#fff' : '#475569'};">Today (24h)</button>
-            <button type="button" onclick="setEmailSummaryRange('7d')" style="padding:5px 11px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;background:${_emailSummaryRange === '7d' ? '#4f46e5' : 'transparent'};color:${_emailSummaryRange === '7d' ? '#fff' : '#475569'};">Last 7 Days</button>
-          </div>`;
+          <span style="display:inline-flex;align-items:center;padding:5px 12px;border-radius:9px;background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;font-size:12px;font-weight:600;">Today (24h)</span>`;
 
         if (prioGroups.length || teamProg || actionList.length) {
           window._emailReplyItems = [];
