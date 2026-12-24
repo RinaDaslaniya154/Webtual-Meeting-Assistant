@@ -673,7 +673,7 @@
       background: #ffffff;
       border: 1px solid #cbd5e1;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
-      border-left: 3.5px solid #4f46e5;
+      border-left: 3.5px solid #a5b4fc;
       transition: background 0.15s ease;
     }
 
@@ -684,7 +684,7 @@
     .upcoming-item.is-next {
       background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-left: 3.5px solid #4f46e5;
+      border-left: 3.5px solid #a5b4fc;
       border-radius: 12px;
       padding: 12px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
@@ -3688,7 +3688,7 @@
         const completed = data.completedMeetings || [];
         const canUsePrep = Boolean(data.canUsePrep);
         window._prepMeetings = upcoming;
-        const accents = ['#4f46e5', '#22c55e', '#a855f7', '#0ea5e9'];
+        const accents = ['#a5b4fc', '#86efac', '#d8b4fe', '#7dd3fc'];
         const renderRow = (m, idx, isNext, isCompleted = false) => {
           const names = (m.attendees || []).map((a) => a.name || a.email).filter(Boolean);
           let who = m.organizer || 'Team';
