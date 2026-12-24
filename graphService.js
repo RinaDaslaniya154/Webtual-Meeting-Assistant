@@ -1,5 +1,6 @@
 const msal = require('@azure/msal-node');
 const axios = require('axios');
+const { findIana } = require('windows-iana');
 require('dotenv').config();
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -29,6 +30,10 @@ function toIanaZone(tzName) {
   const raw = String(tzName || '').trim();
   if (!raw) return DEFAULT_TZ;
   if (WINDOWS_TO_IANA[raw]) return WINDOWS_TO_IANA[raw];
+  try {
+    const mapped = findIana(raw);
+    if (Array.isArray(mapped) && mapped.length) return mapped[0];
+  } catch (_) {}
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: raw }).format(new Date());
     return raw;
