@@ -2931,13 +2931,31 @@
         });
         const data = await res.json();
         if (data.success) {
-          const box = btn.closest('.scheduled-box');
-          box.style.borderColor = '#fecaca';
-          box.style.background = '#fef2f2';
-          box.querySelector('.sched-title').textContent = 'Meeting Cancelled';
-          box.querySelector('.sched-title').style.color = '#dc2626';
-          box.querySelector('.check-circle').style.background = '#ef4444';
-          box.querySelector('.check-circle').textContent = '✕';
+          const ticket = btn.closest('.scheduled-ticket-card');
+          if (ticket) {
+            ticket.style.borderColor = '#fecaca';
+            ticket.style.background = '#fef2f2';
+            const pill = ticket.querySelector('.sched-status-pill');
+            if (pill) {
+              pill.style.background = '#fee2e2';
+              pill.style.color = '#dc2626';
+              pill.textContent = '✕ Meeting Cancelled';
+            }
+            const tileTop = ticket.querySelector('.sched-tile-top');
+            if (tileTop) tileTop.style.background = '#ef4444';
+            const joinBtn = ticket.querySelector('.sched-join-btn');
+            if (joinBtn) joinBtn.remove();
+          } else {
+            const box = btn.closest('.scheduled-box');
+            if (box) {
+              box.style.borderColor = '#fecaca';
+              box.style.background = '#fef2f2';
+              const st = box.querySelector('.sched-title');
+              if (st) { st.textContent = 'Meeting Cancelled'; st.style.color = '#dc2626'; }
+              const cc = box.querySelector('.check-circle');
+              if (cc) { cc.style.background = '#ef4444'; cc.textContent = '✕'; }
+            }
+          }
           btn.remove();
           loadTodayGlance();
         } else {
@@ -3015,18 +3033,18 @@
           ? `<span style="display:inline-flex;align-items:center;margin-right:5px;flex-shrink:0;">${attList.slice(0, 4).map((a, i) => `<span style="display:inline-flex;border-radius:50%;border:1.5px solid #ffffff;${i > 0 ? 'margin-left:-6px;' : ''}">${empAvatarHtml(a.email, a.name || a.email)}</span>`).join('')}</span>`
           : '';
         html += `
-          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;box-shadow:0 2px 10px rgba(15,23,42,0.04);display:flex;align-items:flex-start;gap:14px;margin-top:0;">
+          <div class="scheduled-ticket-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;box-shadow:0 2px 10px rgba(15,23,42,0.04);display:flex;align-items:flex-start;gap:14px;margin-top:0;">
             <div style="width:54px;flex-shrink:0;border-radius:10px;overflow:hidden;border:1px solid #c7d2fe;background:#eef2ff;text-align:center;">
-              <div style="background:#4f46e5;color:#ffffff;font-size:9.5px;font-weight:800;letter-spacing:0.6px;padding:3px 4px;">${(() => { const t = typeof getIstTodayStr === 'function' ? getIstTodayStr() : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10); let d = c.dateStr || ''; if (!d && c.start) { const ms = new Date(c.start).getTime(); if (Number.isFinite(ms)) d = new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10); } if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = t; const m = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][Number(d.split('-')[1]) - 1] || 'DATE'; return d === t ? 'TODAY' : m; })()}</div>
+              <div class="sched-tile-top" style="background:#4f46e5;color:#ffffff;font-size:9.5px;font-weight:800;letter-spacing:0.6px;padding:3px 4px;">${(() => { const t = typeof getIstTodayStr === 'function' ? getIstTodayStr() : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10); let d = c.dateStr || ''; if (!d && c.start) { const ms = new Date(c.start).getTime(); if (Number.isFinite(ms)) d = new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10); } if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = t; const m = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][Number(d.split('-')[1]) - 1] || 'DATE'; return d === t ? 'TODAY' : m; })()}</div>
               <div style="font-size:21px;font-weight:800;color:#0f172a;line-height:1.15;padding:6px 4px 5px;">${(() => { const t = typeof getIstTodayStr === 'function' ? getIstTodayStr() : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10); let d = c.dateStr || ''; if (!d && c.start) { const ms = new Date(c.start).getTime(); if (Number.isFinite(ms)) d = new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10); } if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = t; return escHtml(d.split('-')[2]); })()}</div>
             </div>
             <div style="flex:1;min-width:0;">
-              <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:700;">✓ ${isRescheduled ? 'Meeting Rescheduled' : 'Meeting Scheduled'}</span>
+              <span class="sched-status-pill" style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:700;">✓ ${isRescheduled ? 'Meeting Rescheduled' : 'Meeting Scheduled'}</span>
               <div style="font-size:14.5px;font-weight:700;color:#0f172a;margin-top:6px;">${escHtml(c.subject)}</div>
               <div style="font-size:12px;color:#475569;margin-top:4px;display:flex;align-items:center;gap:5px;">🕒 <span>${escHtml(c.timeLabel)}</span></div>
               ${attNames ? `<div style="display:flex;align-items:center;margin-top:6px;font-size:12px;color:#334155;">${attAvatars}<span>${escHtml(attNames)}</span></div>` : ''}
               <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:11px;">
-                ${c.joinUrl ? `<a class="upcoming-join-btn" href="${escHtml(c.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:8px;background:#4f46e5;color:#ffffff;border:none;font-size:12px;font-weight:700;text-decoration:none;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span>Join Meeting</span></a>` : ''}
+                ${c.joinUrl ? `<a class="upcoming-join-btn sched-join-btn" href="${escHtml(c.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:8px;background:#4f46e5;color:#ffffff;border:none;font-size:12px;font-weight:700;text-decoration:none;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span>Join Meeting</span></a>` : ''}
                 ${c.id ? `<button type="button" class="upcoming-summary-btn call" onclick="cancelBookedMeeting('${c.id}', this)" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;background:#ffffff;color:#dc2626;border:1px solid #fecaca;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;">Cancel</button>` : ''}
               </div>
             </div>
