@@ -969,25 +969,27 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 9px 12px;
+      padding: 9px 13px;
       border-radius: 10px;
-      border: 1.5px solid #e2e5f3;
-      background: #fafafe;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
       cursor: pointer;
       transition: all 0.15s ease;
-      font-size: 13px;
-      font-weight: 600;
-      color: #1e1b4b;
+      font-size: 12.8px;
+      font-weight: 500;
+      color: #334155;
     }
 
     .slot-option:hover {
-      border-color: #a5b4fc;
-      background: #f4f5ff;
+      border-color: #c7d2fe;
+      background: #f8faff;
     }
 
     .slot-option.selected {
-      border-color: #5b5fc7;
-      background: #eef0ff;
+      border-color: #a5b4fc;
+      background: #eef2ff;
+      color: #1e293b;
+      font-weight: 600;
     }
 
     .slot-left {
@@ -3053,14 +3055,16 @@
         slotGroups[gid] = { slots, selectedIdx: 0 };
         const first = slots[0] || {};
         html += attendeePillsHtml(first.chipAttendees || first.attendees || [], first.chipAttendeeNames || first.attendeeNames || []);
+        const clockSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+        const calSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
         html += `<div class="slot-list">` + slots.map((s, idx) => `
           <div class="slot-option ${idx === 0 ? 'selected' : ''}" onclick="selectSlotOption('${gid}', ${idx}, this)">
-            <div class="slot-left"><span>📅</span><span>${s.label}</span></div>
+            <div class="slot-left">${clockSvg}<span>${s.label}</span></div>
             <div class="radio-dot">${idx === 0 ? '✓' : ''}</div>
           </div>
         `).join('') + `</div>
         <div class="slot-actions">
-          <button class="btn-primary" onclick="openSelectedSlot('${gid}')" style="background:linear-gradient(135deg,#5b5fc7 0%,#4f46e5 100%);color:#ffffff;border:none;">📅 Schedule Meeting</button>
+          <button class="btn-primary" onclick="openSelectedSlot('${gid}')" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;background:linear-gradient(135deg,#5b5fc7 0%,#4f46e5 100%);color:#ffffff;border:none;font-size:12px;font-weight:600;">${calSvg}<span>Schedule Meeting</span></button>
         </div>`;
       }
 
