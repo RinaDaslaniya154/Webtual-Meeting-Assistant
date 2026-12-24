@@ -1073,7 +1073,7 @@
     .meeting-card {
       margin-top: 10px;
       border: 1px solid #e5e7f0;
-      border-left: 3.5px solid #5b5fc7;
+      border-left: 3.5px solid #a5b4fc;
       border-radius: 11px;
       padding: 12px 14px;
       background: #fafbfe;
@@ -1084,14 +1084,14 @@
     }
 
     .meeting-title {
-      font-weight: 700;
+      font-weight: 600;
       font-size: 13.2px;
-      color: #0f172a;
+      color: #1e293b;
     }
 
     .meeting-meta {
       font-size: 11.8px;
-      color: #475569;
+      color: #64748b;
       margin-top: 4px;
       line-height: 1.45;
     }
@@ -3016,15 +3016,35 @@
       } else {
         html = formatMd(reply || '');
         if (Array.isArray(cards) && cards.length) {
-          html += cards.map(c => `
-            <div class="meeting-card">
+          const nowMs = Date.now();
+          const videoSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>`;
+          const firstUpcomingIdx = cards.findIndex((c) => {
+            const em = c.end ? new Date(c.end).getTime() : NaN;
+            return !Number.isFinite(em) || em > nowMs;
+          });
+          html += cards.map((c, idx) => {
+            const endMs = c.end ? new Date(c.end).getTime() : NaN;
+            const isDone = Number.isFinite(endMs) && endMs <= nowMs;
+            let actionHtml = '';
+            if (isDone) {
+              actionHtml = `<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0;font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0;">✓ Done</span>`;
+            } else if (c.joinUrl) {
+              const isFirst = idx === firstUpcomingIdx;
+              const jStyle = isFirst
+                ? 'background:#4f46e5;color:#ffffff;border:1px solid #4f46e5;'
+                : 'background:#ffffff;color:#4f46e5;border:1px solid #a5b4fc;';
+              actionHtml = `<a class="upcoming-join-btn" href="${escHtml(c.joinUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:auto;padding:5.5px 11px;border-radius:7px;${jStyle}font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0;text-decoration:none;">${videoSvg}<span>Join</span></a>`;
+            }
+            return `
+            <div class="meeting-card" style="${isDone ? 'opacity:0.78;border-left-color:#cbd5e1;' : ''}">
               <div>
                 <div class="meeting-title">${c.subject}</div>
-                <div class="meeting-meta">🕒 ${c.timeLabel}<br><span class="org-row">${empAvatarHtml(c.organizerEmail, c.organizer)} <strong>${c.organizer || 'Organizer'}</strong> &nbsp;•&nbsp; 👥 ${c.attendeesCount || 1} attendees</span>${cardAttendeesHtml(c.attendees)}</div>
+                <div class="meeting-meta">🕒 ${c.timeLabel}<br><span class="org-row">${empAvatarHtml(c.organizerEmail, c.organizer)} <span style="font-weight:500;color:#334155;">${c.organizer || 'Organizer'}</span> &nbsp;•&nbsp; 👥 ${c.attendeesCount || 1} attendees</span>${cardAttendeesHtml(c.attendees)}</div>
               </div>
-              ${c.joinUrl ? `<a class="btn-primary" style="white-space:nowrap; flex-shrink:0;" href="${c.joinUrl}" target="_blank">Join Teams</a>` : ''}
+              ${actionHtml}
             </div>
-          `).join('');
+          `;
+          }).join('');
         }
       }
 
