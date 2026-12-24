@@ -755,7 +755,7 @@ class GraphService {
       Authorization: `Bearer ${token}`,
       Prefer: 'outlook.timezone="UTC"',
     };
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled,showAs,bodyPreview&$orderby=start/dateTime&$top=25`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,location,isCancelled,showAs,bodyPreview&$orderby=start/dateTime&$top=25`;
     const res = await axios.get(url, { headers });
     const orgDomain = (String(this.defaultOrganizer || 'webtual.com').split('@')[1] || 'webtual.com').toLowerCase();
     const events = (res.data.value || [])
@@ -786,10 +786,27 @@ class GraphService {
           start: startIso,
           end: endIso,
           timeLabel: `${this.formatTimeIst(startIso, iana)} – ${this.formatTimeIst(endIso, iana)} (${tzLabel})`,
-          joinUrl: e.onlineMeeting?.joinUrl || null,
+          joinUrl: this.extractMeetingJoinUrl(e),
         };
       });
     return { date: dateStr, userEmail: targetEmail, timeZone: iana, events, mode: 'live' };
+  }
+
+  /** Extract Teams, Google Meet, or Zoom join link from onlineMeeting, location, or bodyPreview. */
+  extractMeetingJoinUrl(e) {
+    if (!e) return null;
+    if (e.onlineMeeting?.joinUrl) return e.onlineMeeting.joinUrl;
+    const text = [
+      e.onlineMeetingUrl,
+      e.location?.displayName,
+      e.location?.uniqueId,
+      e.bodyPreview,
+      e.body?.content,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const match = text.match(/https?:\/\/(?:teams\.microsoft\.com\/l\/meetup-join\/|teams\.live\.com\/meet\/|meet\.google\.com\/|[\w.-]*zoom\.us\/(?:j|my|wc)\/)[^\s<>"')]+/i);
+    return match ? match[0].replace(/[.,;]+$/, '') : null;
   }
 
   async findCommonFreeSlots(attendeeEmails = [], dateInput = 'today', durationMinutes = 15, organizerEmail = null, includeOrganizer = false, tz = DEFAULT_TZ) {
@@ -1204,7 +1221,7 @@ class GraphService {
       Authorization: `Bearer ${token}`,
       Prefer: 'outlook.timezone="India Standard Time"',
     };
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(weekAgoIso)}&endDateTime=${encodeURIComponent(nowIso)}&$select=id,subject,start,end,organizer,attendees,bodyPreview,isCancelled,onlineMeeting&$orderby=end/dateTime desc&$top=15`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${encodeURIComponent(weekAgoIso)}&endDateTime=${encodeURIComponent(nowIso)}&$select=id,subject,start,end,organizer,attendees,bodyPreview,location,onlineMeetingUrl,isCancelled,onlineMeeting&$orderby=end/dateTime desc&$top=15`;
     const res = await axios.get(url, { headers });
     const completed = (res.data.value || []).filter(
       (e) =>
@@ -1236,7 +1253,7 @@ class GraphService {
       end: e.end?.dateTime,
       date: dateStr,
       timeLabel: `${dateStr}, ${this.formatTimeIst(e.start?.dateTime)} – ${this.formatTimeIst(e.end?.dateTime)} (IST)`,
-      joinUrl: e.onlineMeeting?.joinUrl || null,
+      joinUrl: this.extractMeetingJoinUrl(e),
       notes: cleanNotes,
     };
   }
@@ -1531,7 +1548,7 @@ class GraphService {
     };
     const startDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(startStr, '00:00:00', iana)).toISOString());
     const endDt = encodeURIComponent(new Date(zonedDateTimeToUtcMs(endStr, '23:59:59', iana)).toISOString());
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,isCancelled,showAs&$orderby=start/dateTime&$top=100`;
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(targetEmail)}/calendarView?startDateTime=${startDt}&endDateTime=${endDt}&$select=id,subject,start,end,organizer,attendees,isOnlineMeeting,onlineMeeting,onlineMeetingUrl,location,bodyPreview,isCancelled,showAs&$orderby=start/dateTime&$top=100`;
     const res = await axios.get(url, { headers });
 
     const events = (res.data.value || [])
@@ -1557,7 +1574,7 @@ class GraphService {
             email: a.emailAddress?.address || '',
           })).filter((a) => a.email || a.name),
           attendeesCount: (e.attendees || []).length || 1,
-          joinUrl: e.onlineMeeting?.joinUrl || null,
+          joinUrl: this.extractMeetingJoinUrl(e),
         };
       });
     return { year: y, month: m, timeZone: iana, events };
