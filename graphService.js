@@ -723,9 +723,11 @@ class GraphService {
     const subj = String(e.subject || '').trim();
     if (subj.toLowerCase().startsWith('canceled:')) return false;
     if (String(e.showAs || '').toLowerCase() === 'oof') return false;
-    const hasNoAttendees = !Array.isArray(e.attendees) || e.attendees.length === 0;
+    const hasAttendees = Array.isArray(e.attendees) && e.attendees.length > 0;
+    const hasOnlineLink = Boolean(e.isOnlineMeeting || this.extractMeetingJoinUrl(e));
+    if (!hasAttendees && !hasOnlineLink) return false;
     const isPersonalBreakOrLeave = /\b(lunch(\s*break)?|tea\s*break|coffee\s*break|break\s*time|out\s*of\s*office|ooo|half[- ]?day|unpaid\s*leave|paid\s*leave|sick\s*leave|casual\s*leave|annual\s*leave|leave)\b/i.test(subj);
-    if (hasNoAttendees && !e.isOnlineMeeting && isPersonalBreakOrLeave) return false;
+    if (!hasAttendees && !e.isOnlineMeeting && isPersonalBreakOrLeave) return false;
     return true;
   }
 
