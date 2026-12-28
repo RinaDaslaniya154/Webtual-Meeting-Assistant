@@ -2517,6 +2517,18 @@
   <script>
     let activeUserEmail = '';
     let activeUserName = '';
+    let activeTenantId = '';
+    let _tenantSetupData = null;
+    const _origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init = {}) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (activeTenantId && url.startsWith('/api/')) {
+        const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined) || {});
+        if (!headers.has('x-tenant-id')) headers.set('x-tenant-id', activeTenantId);
+        init = { ...init, headers };
+      }
+      return _origFetch(input, init);
+    };
     const sessionId = 'teams-' + Math.random().toString(36).slice(2, 8);
     const botSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="4"></rect><path d="M12 8V4"></path><circle cx="12" cy="3" r="1"></circle><circle cx="9.5" cy="13.5" r="1.2" fill="currentColor"></circle><circle cx="14.5" cy="13.5" r="1.2" fill="currentColor"></circle></svg>`;
 
@@ -2549,6 +2561,7 @@
             inTeams = true;
             activeUserEmail = ctx.user.userPrincipalName;
             activeUserName = ctx.user.displayName || '';
+            if (ctx.user.tenant && ctx.user.tenant.id) activeTenantId = ctx.user.tenant.id;
           }
         }
       } catch (e) { }
