@@ -17,6 +17,50 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 app.set('trust proxy', 1);
 
+const APP_VERSION = (() => {
+  try { return String(require('./package.json').version || '1.0.0').trim(); } catch (_) { return '1.0.0'; }
+})();
+let _latestVersionCache = { version: APP_VERSION, checkedAt: 0 };
+
+function compareSemver(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+async function getLatestVersionInfo() {
+  const now = Date.now();
+  if (now - _latestVersionCache.checkedAt < 15 * 60 * 1000) {
+    return {
+      appVersion: APP_VERSION,
+      latestVersion: _latestVersionCache.version,
+      updateAvailable: compareSemver(_latestVersionCache.version, APP_VERSION) > 0,
+    };
+  }
+  try {
+    const resp = await fetch('https://raw.githubusercontent.com/RinaDaslaniya154/Webtual-Meeting-Assistant/main/package.json', {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (resp.ok) {
+      const pkg = await resp.json();
+      if (pkg && pkg.version) _latestVersionCache = { version: String(pkg.version).trim(), checkedAt: now };
+    }
+  } catch (_) {
+    _latestVersionCache.checkedAt = now;
+  }
+  return {
+    appVersion: APP_VERSION,
+    latestVersion: _latestVersionCache.version,
+    updateAvailable: compareSemver(_latestVersionCache.version, APP_VERSION) > 0,
+  };
+}
+
 const SESSION_COOKIE = 'wma_session';
 const SESSION_SECRET = process.env.CLIENT_SECRET || 'webtual-local-session-secret';
 
@@ -206,9 +250,10 @@ app.post('/api/tenant-setup', (req, res) => {
   res.json({ success: true, ...buildTenantSetupPayload(req, tid) });
 });
 
-app.get('/api/status', (req, res) => {
+app.get('/api/status', async (req, res) => {
   const session = parseSession(req);
   const tid = String(req.query.tenantId || req.headers['x-tenant-id'] || session?.tenantId || '').trim();
+  const verInfo = await getLatestVersionInfo();
   res.json({
     status: 'online',
     graphMode: graphService.isConfigured ? 'live' : 'demo',
@@ -216,6 +261,7 @@ app.get('/api/status', (req, res) => {
     defaultOrganizer: graphService.defaultOrganizer,
     authUser: session ? { email: session.email, name: session.name, tenantId: session.tenantId || '' } : null,
     tenantSetup: buildTenantSetupPayload(req, tid),
+    ...verInfo,
   });
 });
 
