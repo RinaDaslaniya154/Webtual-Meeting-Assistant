@@ -1,14 +1,14 @@
 {
   "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
   "manifestVersion": "1.16",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "id": "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d",
   "packageName": "com.webtual.meetingassistant",
   "developer": {
     "name": "Webtual Technologies",
     "websiteUrl": "https://webtual.com",
-    "privacyUrl": "https://webtual.com/privacy",
-    "termsOfUseUrl": "https://webtual.com/terms"
+    "privacyUrl": "https://webtual-meeting-assistant-bjgagmhbcwdbhkhj.centralindia-01.azurewebsites.net/privacy",
+    "termsOfUseUrl": "https://webtual-meeting-assistant-bjgagmhbcwdbhkhj.centralindia-01.azurewebsites.net/terms"
   },
   "icons": {
     "color": "color.png",

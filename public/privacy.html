@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Webtual Meeting Assistant</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 32px 16px; line-height: 1.65; }
+    .card { max-width: 780px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px 36px; box-shadow: 0 10px 30px rgba(15,23,42,0.06); }
+    h1 { margin: 0 0 6px; font-size: 24px; color: #0f172a; }
+    .meta { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+    h2 { font-size: 16.5px; color: #0f172a; margin: 22px 0 8px; }
+    p, li { font-size: 14px; color: #334155; }
+    ul { padding-left: 20px; }
+    a { color: #4f46e5; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #eef2ff; color: #4f46e5; font-size: 11.5px; font-weight: 700; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Webtual Technologies</span>
+    <h1>Privacy Policy — Meeting Assistant</h1>
+    <div class="meta">Effective Date: December 2026 &nbsp;|&nbsp; <a href="/terms">Terms of Use</a></div>
+
+    <h2>1. Customer-Owned Azure Architecture (BYO-Azure)</h2>
+    <p>Webtual Meeting Assistant is designed so that each customer organization deploys and runs the application backend and Azure OpenAI service inside its own Microsoft Azure subscription. Your organization's emails, calendar events, meeting details, and call transcripts are processed directly within your own Azure environment and Microsoft 365 tenant.</p>
+
+    <h2>2. Data We Access via Microsoft Graph</h2>
+    <p>Only after your Microsoft 365 Tenant Administrator grants consent, the application accesses the following data in real time to fulfill user requests:</p>
+    <ul>
+      <li><strong>Calendar &amp; Availability (<code>Calendars.ReadWrite</code>):</strong> Viewing upcoming meetings, finding common free slots, and scheduling or rescheduling Teams meetings.</li>
+      <li><strong>Email Summaries (<code>Mail.ReadWrite</code>):</strong> Generating AI-curated summaries and replies for emails requested by the signed-in user.</li>
+      <li><strong>Organization Directory (<code>User.Read.All</code>):</strong> Resolving colleague names and email addresses when checking availability or scheduling meetings.</li>
+      <li><strong>Call Transcripts (<code>OnlineMeetings.Read.All</code>, optional):</strong> Summarizing Teams meeting transcripts when enabled by your administrator.</li>
+    </ul>
+
+    <h2>3. Data Storage &amp; Retention</h2>
+    <p>We do not sell, rent, or share customer data with third parties. During initial onboarding, only the organization's Microsoft 365 Tenant ID, configured Azure Web App URL, and admin consent status are stored to route your users to your organization's dedicated Azure instance.</p>
+
+    <h2>4. Security</h2>
+    <p>All communication between Microsoft Teams, your Azure Web App, Microsoft Graph, and Azure OpenAI is encrypted in transit over HTTPS/TLS. Access to organization data is strictly governed by Microsoft Entra ID authentication and tenant-level admin consent.</p>
+
+    <h2>5. Contact Us</h2>
+    <p>For privacy questions or support, please visit <a href="https://webtual.com" target="_blank" rel="noopener noreferrer">https://webtual.com</a>.</p>
+  </div>
+</body>
+</html>
