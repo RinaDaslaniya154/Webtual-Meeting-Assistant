@@ -9,6 +9,7 @@ require('dotenv').config();
 const graphService = require('./graphService');
 const meetingBrain = require('./meetingBrain');
 const excelAnalyzer = require('./excelAnalyzer');
+const tenantStore = require('./tenantStore');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -24,7 +25,7 @@ function getMsalAuthClient() {
   return new ConfidentialClientApplication({
     auth: {
       clientId: process.env.CLIENT_ID.trim(),
-      authority: `https://login.microsoftonline.com/${process.env.TENANT_ID.trim()}`,
+      authority: 'https://login.microsoftonline.com/common',
       clientSecret: process.env.CLIENT_SECRET.trim(),
     },
   });
@@ -74,6 +75,18 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use((req, res, next) => {
+  const session = parseSession(req);
+  const tid = String(
+    req.headers['x-tenant-id'] ||
+    req.query?.tenantId ||
+    req.body?.tenantId ||
+    session?.tenantId ||
+    ''
+  ).trim();
+  if (tid) return graphService.runWithTenant(tid, next);
+  return next();
+});
 
 app.get('/auth/login', async (req, res) => {
   try {
@@ -107,9 +120,10 @@ app.get('/auth/callback', async (req, res) => {
     const claims = result.idTokenClaims || {};
     const email = (result.account?.username || claims.preferred_username || claims.email || claims.upn || '').trim();
     const name = (result.account?.name || claims.name || email).trim();
-    if (!email) return res.status(403).send('Unable to verify Webtual Microsoft email.');
+    const tenantId = (claims.tid || result.tenantId || '').trim();
+    if (!email) return res.status(403).send('Unable to verify Microsoft work email.');
 
-    const token = signSession({ email, name, exp: Date.now() + 12 * 60 * 60 * 1000 });
+    const token = signSession({ email, name, tenantId, exp: Date.now() + 12 * 60 * 60 * 1000 });
     const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
     res.cookie(SESSION_COOKIE, token, {
       httpOnly: true,
@@ -129,14 +143,77 @@ app.get('/auth/logout', (req, res) => {
   res.redirect('/');
 });
 
+app.get('/auth/admin-consent', (req, res) => {
+  const clientId = (process.env.CLIENT_ID || '').trim();
+  if (!clientId) return res.status(400).send('CLIENT_ID is not configured.');
+  const redirectUri = `${getBaseUrl(req)}/auth/admin-consent/callback`;
+  const url = `https://login.microsoftonline.com/common/adminconsent?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
+  res.redirect(url);
+});
+
+app.get('/auth/admin-consent/callback', (req, res) => {
+  const tid = String(req.query.tenant || '').trim();
+  const granted = String(req.query.admin_consent || '').toLowerCase() === 'true';
+  if (tid && granted) {
+    tenantStore.upsertTenant(tid, { consentGranted: true });
+    return res.redirect('/?consent=success');
+  }
+  const errDesc = req.query.error_description || req.query.error || 'Admin consent was not granted.';
+  return res.redirect(`/?consent=error&msg=${encodeURIComponent(String(errDesc))}`);
+});
+
+function buildTenantSetupPayload(req, tenantId) {
+  const tid = String(tenantId || '').trim();
+  const isHome = tenantStore.isHomeTenant(tid);
+  const record = tenantStore.getTenant(tid);
+  const clientId = (process.env.CLIENT_ID || '').trim();
+  const tplUri = 'https://raw.githubusercontent.com/RinaDaslaniya154/Webtual-Meeting-Assistant/main/azuredeploy.json';
+  const deployToAzureUrl = `https://portal.azure.com/#create/Microsoft.Template/uri/${encodeURIComponent(tplUri)}`;
+  const powershellCommand = [
+    'Connect-MicrosoftTeams',
+    `New-CsApplicationAccessPolicy -Identity "MeetingAssistant-Transcript-Policy" -AppIds "${clientId || '<APP_CLIENT_ID>'}" -Description "Allow Meeting Assistant to read meeting transcripts"`,
+    'Grant-CsApplicationAccessPolicy -PolicyName "MeetingAssistant-Transcript-Policy" -Global',
+  ].join('\n');
+  return {
+    tenantId: tid,
+    isHomeTenant: isHome,
+    azureUrl: record?.azureUrl || '',
+    consentGranted: isHome ? true : Boolean(record?.consentGranted),
+    setupCompleted: isHome || Boolean(record?.azureUrl && record?.consentGranted),
+    clientId,
+    deployToAzureUrl,
+    powershellCommand,
+  };
+}
+
+app.get('/api/tenant-setup', (req, res) => {
+  const session = parseSession(req);
+  const tid = String(req.query.tenantId || req.headers['x-tenant-id'] || session?.tenantId || '').trim();
+  res.json({ success: true, ...buildTenantSetupPayload(req, tid) });
+});
+
+app.post('/api/tenant-setup', (req, res) => {
+  const session = parseSession(req);
+  const tid = String(req.body?.tenantId || req.headers['x-tenant-id'] || session?.tenantId || '').trim();
+  if (!tid) return res.status(400).json({ success: false, error: 'Missing tenantId' });
+  const rawUrl = String(req.body?.azureUrl || '').trim().replace(/\/+$/, '');
+  if (rawUrl && !/^https:\/\/[a-z0-9.-]+/i.test(rawUrl)) {
+    return res.status(400).json({ success: false, error: 'Please enter a valid https:// Azure Web App URL.' });
+  }
+  tenantStore.upsertTenant(tid, { azureUrl: rawUrl });
+  res.json({ success: true, ...buildTenantSetupPayload(req, tid) });
+});
+
 app.get('/api/status', (req, res) => {
   const session = parseSession(req);
+  const tid = String(req.query.tenantId || req.headers['x-tenant-id'] || session?.tenantId || '').trim();
   res.json({
     status: 'online',
     graphMode: graphService.isConfigured ? 'live' : 'demo',
     aiReady: meetingBrain.isAzureOpenAI || meetingBrain.isGemini,
     defaultOrganizer: graphService.defaultOrganizer,
-    authUser: session ? { email: session.email, name: session.name } : null,
+    authUser: session ? { email: session.email, name: session.name, tenantId: session.tenantId || '' } : null,
+    tenantSetup: buildTenantSetupPayload(req, tid),
   });
 });
 

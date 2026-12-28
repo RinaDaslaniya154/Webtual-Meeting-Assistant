@@ -1,5 +1,6 @@
 const msal = require('@azure/msal-node');
 const axios = require('axios');
+const { AsyncLocalStorage } = require('async_hooks');
 const { findIana } = require('windows-iana');
 require('dotenv').config();
 
@@ -97,6 +98,8 @@ class GraphService {
     this.defaultOrganizer = (process.env.DEFAULT_ORGANIZER_EMAIL || 'ankit@webtual.com').trim();
 
     this.isConfigured = Boolean(this.tenantId && this.clientId && this.clientSecret);
+    this.tenantContext = new AsyncLocalStorage();
+    this.tenantClients = new Map();
     if (this.isConfigured) {
       this.cca = new msal.ConfidentialClientApplication({
         auth: {
@@ -105,6 +108,7 @@ class GraphService {
           clientSecret: this.clientSecret,
         },
       });
+      this.tenantClients.set(this.tenantId, this.cca);
       console.log('✅ Microsoft Graph Service initialized (Live Mode)');
     } else {
       console.log('ℹ️ Microsoft Graph credentials not set — running in Demo Simulation Mode');
@@ -237,9 +241,32 @@ class GraphService {
     return getTzShortLabel(tz);
   }
 
-  async getGraphToken() {
-    if (!this.isConfigured) throw new Error('Microsoft Graph credentials not configured');
-    const result = await this.cca.acquireTokenByClientCredential({
+  runWithTenant(tenantId, fn) {
+    const tid = String(tenantId || '').trim();
+    if (!tid) return fn();
+    return this.tenantContext.run(tid, fn);
+  }
+
+  getActiveTenantId() {
+    return this.tenantContext.getStore() || this.tenantId;
+  }
+
+  async getGraphToken(overrideTenantId = null) {
+    if (!this.clientId || !this.clientSecret) throw new Error('Microsoft Graph credentials not configured');
+    const tid = String(overrideTenantId || this.getActiveTenantId() || this.tenantId || '').trim();
+    if (!tid) throw new Error('Microsoft Graph Tenant ID not configured');
+    let client = this.tenantClients.get(tid);
+    if (!client) {
+      client = new msal.ConfidentialClientApplication({
+        auth: {
+          clientId: this.clientId,
+          authority: `https://login.microsoftonline.com/${tid}`,
+          clientSecret: this.clientSecret,
+        },
+      });
+      this.tenantClients.set(tid, client);
+    }
+    const result = await client.acquireTokenByClientCredential({
       scopes: ['https://graph.microsoft.com/.default'],
     });
     return result.accessToken;
