@@ -1951,6 +1951,15 @@
           <button type="button" onclick="saveTenantAzureUrl()" style="padding:8px 14px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;">Save &amp; Connect</button>
         </div>
         <div id="tenantAzureUrlStatus" style="font-size:11.5px; color:#15803d; margin-top:5px; display:none;"></div>
+        <details style="margin-top:8px;">
+          <summary style="font-size:11.5px; font-weight:600; color:#4f46e5; cursor:pointer; user-select:none; outline:none;">❓ How to get this URL?</summary>
+          <ol style="margin:6px 0 0; padding:8px 12px 8px 26px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; font-size:11.5px; color:#475569; line-height:1.55;">
+            <li>Click <strong>"Deploy to Your Azure (1-Click)"</strong>, enter Web App Name, Client ID, Client Secret &amp; Admin Email, then click <strong>Create</strong>.</li>
+            <li>Wait 3–5 minutes until Azure says <em>"Your deployment is complete"</em>.</li>
+            <li>Click <strong>"Outputs"</strong> on the left menu → copy <strong>"webAppUrl"</strong> (or Web App → Overview → Default domain).</li>
+            <li>Paste that <code>https://...</code> URL above and click <strong>"Save &amp; Connect"</strong>.</li>
+          </ol>
+        </details>
       </div>
 
       <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; background:#fafbff; margin-bottom:12px;">

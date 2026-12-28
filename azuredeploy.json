@@ -47,21 +47,15 @@
       "metadata": {
         "description": "A valid Microsoft 365 email in your organization (e.g. admin@yourcompany.com)"
       }
-    },
-    "repoUrl": {
-      "type": "string",
-      "defaultValue": "https://github.com/RinaDaslaniya154/Webtual-Meeting-Assistant.git"
-    },
-    "repoBranch": {
-      "type": "string",
-      "defaultValue": "main"
     }
   },
   "variables": {
     "appServicePlanName": "[concat(parameters('webAppName'), '-plan')]",
     "openAiAccountName": "[toLower(replace(concat(parameters('webAppName'), '-oai'), '-', ''))]",
     "deploymentName": "gpt-4.1-mini",
-    "webAppUrl": "[concat('https://', parameters('webAppName'), '.azurewebsites.net')]"
+    "webAppUrl": "[concat('https://', parameters('webAppName'), '.azurewebsites.net')]",
+    "repoUrl": "https://github.com/RinaDaslaniya154/Webtual-Meeting-Assistant.git",
+    "repoBranch": "main"
   },
   "resources": [
     {
@@ -171,8 +165,8 @@
         "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
       ],
       "properties": {
-        "repoUrl": "[parameters('repoUrl')]",
-        "branch": "[parameters('repoBranch')]",
+        "repoUrl": "[variables('repoUrl')]",
+        "branch": "[variables('repoBranch')]",
         "isManualIntegration": true
       }
     }
