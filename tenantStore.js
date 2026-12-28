@@ -1,7 +1,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const STORE_PATH = path.join(__dirname, 'tenants.json');
+// On Azure App Service (Linux/Windows), /home persists across app restarts and deployments.
+const PERSIST_DIR = process.env.WEBSITE_INSTANCE_ID && fs.existsSync('/home')
+  ? '/home/wma-data'
+  : __dirname;
+const STORE_PATH = path.join(PERSIST_DIR, 'tenants.json');
 
 function readStore() {
   try {
@@ -15,6 +19,7 @@ function readStore() {
 }
 
 function writeStore(data) {
+  fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
   fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
 }
 

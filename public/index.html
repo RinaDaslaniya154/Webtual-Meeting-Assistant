@@ -2571,8 +2571,18 @@
         const st = await res.json();
         if (!activeTenantId && st.authUser && st.authUser.tenantId) activeTenantId = st.authUser.tenantId;
         _tenantSetupData = st.tenantSetup || null;
-        if (_tenantSetupData && !_tenantSetupData.isHomeTenant && !_tenantSetupData.setupCompleted) {
-          openAdminSetupModal();
+        if (_tenantSetupData && !_tenantSetupData.isHomeTenant) {
+          if (_tenantSetupData.setupCompleted && _tenantSetupData.azureUrl) {
+            try {
+              const targetOrigin = new URL(_tenantSetupData.azureUrl).origin;
+              if (window.location.origin !== targetOrigin) {
+                window.location.replace(_tenantSetupData.azureUrl + window.location.pathname + window.location.search);
+                return;
+              }
+            } catch (_) {}
+          } else if (!_tenantSetupData.setupCompleted) {
+            openAdminSetupModal();
+          }
         }
         const modeEl = document.getElementById('modePill');
         if (modeEl) modeEl.textContent = st.graphMode === 'live' ? '🟢 Graph Live' : '🟡 Demo Mode';
@@ -2754,7 +2764,7 @@
             html += `
               <div style="margin-bottom:20px;">
                 <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:7px;">
-                  <span>🟢</span><span>${sectionCounter}. Webtual Team Progress</span>
+                  <span>🟢</span><span>${sectionCounter}. Team Progress</span>
                 </div>
                 <div style="font-size:13px;color:#334155;margin-bottom:8px;">${escHtml(teamProg.intro)}</div>
                 <table class="fin-table" style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;background:#fff;margin-bottom:8px;">
@@ -3359,7 +3369,7 @@
     let audioChunks = [];
     let isListening = false;
 
-    const defaultPlaceholder = 'Type or tap mic, e.g. "Find common free slots today for Rina and Urvashi"...';
+    const defaultPlaceholder = 'Type or tap mic, e.g. "Find common free slots today for Alex and Sarah"...';
 
     function setMicState(active, titleText, placeholderText) {
       isListening = active;
@@ -4442,6 +4452,15 @@
           if (data.success) {
             statusEl.style.color = '#15803d';
             statusEl.textContent = '✓ Saved & connected: ' + data.azureUrl;
+            if (data.setupCompleted && data.azureUrl) {
+              try {
+                const targetOrigin = new URL(data.azureUrl).origin;
+                if (window.location.origin !== targetOrigin) {
+                  statusEl.textContent = '✓ Saved! Redirecting to your Azure instance...';
+                  setTimeout(() => { window.location.replace(data.azureUrl); }, 900);
+                }
+              } catch (_) {}
+            }
           } else {
             statusEl.style.color = '#dc2626';
             statusEl.textContent = '⚠️ ' + (data.error || 'Could not save URL');

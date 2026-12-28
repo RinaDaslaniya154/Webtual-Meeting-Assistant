@@ -329,7 +329,7 @@ app.get('/api/email-summary', async (req, res) => {
     const status = err.response?.status || 500;
     const msg =
       status === 403 || status === 401
-        ? 'Mail.Read Admin Consent is pending in Azure Entra ID for Webtual-Meeting-Assistant. Please ask your CEO/Admin to grant Mail.Read permission.'
+        ? 'Mail.Read Admin Consent is pending in Azure Entra ID for Meeting Assistant. Please ask your Admin to grant Mail.Read permission.'
         : err.response?.data?.error?.message || err.message;
     res.status(status).json({ success: false, error: msg });
   }
@@ -427,7 +427,7 @@ app.post('/api/email-reply-send', async (req, res) => {
     const status = err.response?.status || 500;
     const msg =
       status === 403 || status === 401
-        ? 'Mail.Send Admin Consent is pending in Azure Entra ID for Webtual-Meeting-Assistant. Please ask your CEO/Admin to grant Mail.Send permission.'
+        ? 'Mail.Send Admin Consent is pending in Azure Entra ID for Meeting Assistant. Please ask your Admin to grant Mail.Send permission.'
         : err.response?.data?.error?.message || err.message;
     res.status(status).json({ success: false, error: msg });
   }
