@@ -1952,10 +1952,11 @@
         </div>
         <div id="tenantAzureUrlStatus" style="font-size:11.5px; color:#15803d; margin-top:5px; display:none;"></div>
         <details style="margin-top:8px;">
-          <summary style="font-size:11.5px; font-weight:600; color:#4f46e5; cursor:pointer; user-select:none; outline:none;">❓ How to get this URL?</summary>
+          <summary style="font-size:11.5px; font-weight:600; color:#4f46e5; cursor:pointer; user-select:none; outline:none;">❓ How to get Client ID, Secret &amp; this URL?</summary>
           <ol style="margin:6px 0 0; padding:8px 12px 8px 26px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; font-size:11.5px; color:#475569; line-height:1.55;">
-            <li>Click <strong>"Deploy to Your Azure (1-Click)"</strong>, enter Web App Name, Client ID, Client Secret &amp; Admin Email, then click <strong>Create</strong>.</li>
-            <li>Wait 3–5 minutes until Azure says <em>"Your deployment is complete"</em>.</li>
+            <li>In Azure Portal → <strong>Microsoft Entra ID → App registrations → + New registration</strong>, create an app, copy <strong>Application (client) ID</strong>, and under <strong>Certificates &amp; secrets → + New client secret</strong> copy its <strong>Value</strong>.</li>
+            <li>In <strong>API permissions → Microsoft Graph (Application)</strong>, add <code>Calendars.ReadWrite</code>, <code>Mail.ReadWrite</code>, <code>User.Read.All</code> &amp; <code>OnlineMeetings.Read.All</code>.</li>
+            <li>Click <strong>"Deploy to Your Azure (1-Click)"</strong>, enter Web App Name, Client ID, Client Secret &amp; Admin Email, then click <strong>Create</strong> (wait 3–5 min).</li>
             <li>Click <strong>"Outputs"</strong> on the left menu → copy <strong>"webAppUrl"</strong> (or Web App → Overview → Default domain).</li>
             <li>Paste that <code>https://...</code> URL above and click <strong>"Save &amp; Connect"</strong>.</li>
           </ol>

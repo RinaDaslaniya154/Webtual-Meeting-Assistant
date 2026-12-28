@@ -33,13 +33,13 @@
     "clientId": {
       "type": "string",
       "metadata": {
-        "description": "Microsoft Entra App Registration Application (client) ID"
+        "description": "Azure Portal -> Microsoft Entra ID -> App registrations -> + New registration -> Overview -> copy Application (client) ID"
       }
     },
     "clientSecret": {
       "type": "securestring",
       "metadata": {
-        "description": "Microsoft Entra App Registration Client Secret"
+        "description": "Inside your Entra App registration -> Certificates & secrets -> + New client secret -> copy the secret Value"
       }
     },
     "defaultOrganizerEmail": {
