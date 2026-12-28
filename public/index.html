@@ -1942,9 +1942,28 @@
         <button type="button" onclick="closeAdminSetupModal()" style="border:1px solid #e2e8f0; background:#f8fafc; color:#475569; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:700; flex-shrink:0;">✕</button>
       </div>
 
-      <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; background:#fafbff; margin-bottom:12px;">
+      <!-- 3-Step Wizard Progress Stepper -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:14px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+        <button type="button" onclick="setAdminWizardStep(1)" style="display:flex; align-items:center; gap:7px; background:none; border:none; padding:0; cursor:pointer; font-family:inherit;">
+          <span id="wizardDot1" style="width:22px; height:22px; border-radius:50%; background:#4f46e5; color:#ffffff; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center;">1</span>
+          <span id="wizardTitle1" style="font-size:12px; font-weight:700; color:#0f172a;">Deploy Azure</span>
+        </button>
+        <div id="wizardLine1" style="flex:1; height:2px; background:#e2e8f0; border-radius:2px;"></div>
+        <button type="button" onclick="setAdminWizardStep(2)" style="display:flex; align-items:center; gap:7px; background:none; border:none; padding:0; cursor:pointer; font-family:inherit;">
+          <span id="wizardDot2" style="width:22px; height:22px; border-radius:50%; background:#e2e8f0; color:#64748b; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center;">2</span>
+          <span id="wizardTitle2" style="font-size:12px; font-weight:600; color:#64748b;">M365 Permissions</span>
+        </button>
+        <div id="wizardLine2" style="flex:1; height:2px; background:#e2e8f0; border-radius:2px;"></div>
+        <button type="button" onclick="setAdminWizardStep(3)" style="display:flex; align-items:center; gap:7px; background:none; border:none; padding:0; cursor:pointer; font-family:inherit;">
+          <span id="wizardDot3" style="width:22px; height:22px; border-radius:50%; background:#e2e8f0; color:#64748b; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center;">3</span>
+          <span id="wizardTitle3" style="font-size:12px; font-weight:600; color:#64748b;">Transcript (Optional)</span>
+        </button>
+      </div>
+
+      <!-- Step 1 Panel -->
+      <div id="setupStepPanel1" style="border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff; margin-bottom:14px;">
         <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:8px;">☁️ 1. Deploy &amp; Connect Your Azure</div>
-        <a id="deployToAzureLink" href="https://portal.azure.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none; margin-bottom:10px;">☁️ Deploy to Your Azure (1-Click)</a>
+        <a id="deployToAzureLink" href="https://portal.azure.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none; margin-bottom:12px;">☁️ Deploy to Your Azure (1-Click)</a>
         <div style="font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Your Azure Web App URL</div>
         <style>#tenantAzureUrlInput::placeholder { color: #94a3b8; opacity: 0.7; font-style: italic; }</style>
         <div style="display:flex; gap:8px; align-items:center;">
@@ -1952,7 +1971,7 @@
           <button type="button" onclick="saveTenantAzureUrl()" style="padding:8px 14px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;">Save &amp; Connect</button>
         </div>
         <div id="tenantAzureUrlStatus" style="font-size:11.5px; color:#15803d; margin-top:5px; display:none;"></div>
-        <details style="margin-top:8px;">
+        <details style="margin-top:10px;">
           <summary style="font-size:11.5px; font-weight:600; color:#4f46e5; cursor:pointer; user-select:none; outline:none;">❓ How to get Client ID, Secret &amp; this URL?</summary>
           <ol style="margin:6px 0 0; padding:8px 12px 8px 26px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; font-size:11.5px; color:#475569; line-height:1.55;">
             <li>In Azure Portal → <strong>Microsoft Entra ID → App registrations → + New registration</strong>, create an app, copy <strong>Application (client) ID</strong>, and under <strong>Certificates &amp; secrets → + New client secret</strong> copy its <strong>Value</strong>.</li>
@@ -1965,25 +1984,37 @@
         </details>
       </div>
 
-      <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; background:#fafbff; margin-bottom:12px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+      <!-- Step 2 Panel -->
+      <div id="setupStepPanel2" style="display:none; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff; margin-bottom:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
           <div style="font-size:13.5px; font-weight:700; color:#0f172a;">🔑 2. Approve Microsoft 365 Permissions</div>
           <span id="tenantConsentBadge" style="display:none; padding:2px 9px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:11px; font-weight:700;">✓ Granted</span>
         </div>
-        <div style="font-size:12px; color:#64748b; margin-bottom:9px;">Allow Meeting Assistant to read your team's calendar, free slots &amp; emails.</div>
-        <a id="grantAdminConsentLink" href="/auth/admin-consent" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#4f46e5; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none;">🔐 Grant Admin Consent (1-Click)</a>
+        <div style="font-size:12.5px; color:#64748b; margin-bottom:12px; line-height:1.5;">Allow Meeting Assistant to read your team's calendar, free slots, and emails securely inside your Microsoft 365 tenant.</div>
+        <a id="grantAdminConsentLink" href="/auth/admin-consent" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:8px; background:#4f46e5; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none;">🔐 Grant Admin Consent (1-Click)</a>
       </div>
 
-      <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; background:#fafbff; margin-bottom:12px;">
+      <!-- Step 3 Panel -->
+      <div id="setupStepPanel3" style="display:none; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff; margin-bottom:14px;">
         <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:6px;">🎙️ 3. Enable Call Transcript Summary (Optional)</div>
-        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+        <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Run these PowerShell commands once if your team wants AI summaries of recorded Teams call transcripts:</div>
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:12px;">
           <pre id="tenantPsCmdPre" style="margin:0; font-family:Consolas,monospace; font-size:11px; color:#1e293b; white-space:pre-wrap; word-break:break-all; flex:1;"></pre>
           <button type="button" onclick="copyTenantPsCmd(this)" style="padding:5px 10px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0;">📋 Copy Command</button>
         </div>
+        <div style="padding:9px 12px; border-radius:9px; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; font-size:12px; font-weight:600;">
+          ✓ Once completed, all employees in your company go straight to the AI Chat Assistant.
+        </div>
       </div>
 
-      <div style="padding:9px 12px; border-radius:9px; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; font-size:12px; font-weight:600;">
-        ✓ Once completed, all employees in your company go straight to the AI Chat Assistant.
+      <!-- Wizard Footer Navigation -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px;">
+        <span id="setupWizardStepLabel" style="font-size:12px; font-weight:600; color:#64748b;">Step 1 of 3</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="setupWizardBackBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep - 1)" style="display:none; padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer;">← Back</button>
+          <button id="setupWizardNextBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep + 1)" style="padding:8px 18px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">Next →</button>
+          <button id="setupWizardFinishBtn" type="button" onclick="finishAdminSetup()" style="display:none; padding:8px 18px; border-radius:8px; border:none; background:#16a34a; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">✓ Finish Setup</button>
+        </div>
       </div>
     </div>
   </div>
@@ -4423,9 +4454,67 @@
 
   
     // ── First-Time Admin Setup Modal Helpers ──
+    let _adminWizardStep = 1;
+    function setAdminWizardStep(step) {
+      const s = Math.max(1, Math.min(3, Number(step) || 1));
+      _adminWizardStep = s;
+      for (let i = 1; i <= 3; i++) {
+        const panel = document.getElementById('setupStepPanel' + i);
+        if (panel) panel.style.display = i === s ? 'block' : 'none';
+        const dot = document.getElementById('wizardDot' + i);
+        const title = document.getElementById('wizardTitle' + i);
+        if (dot) {
+          if (i < s) {
+            dot.style.background = '#dcfce7';
+            dot.style.color = '#15803d';
+            dot.textContent = '✓';
+          } else if (i === s) {
+            dot.style.background = '#4f46e5';
+            dot.style.color = '#ffffff';
+            dot.textContent = String(i);
+          } else {
+            dot.style.background = '#e2e8f0';
+            dot.style.color = '#64748b';
+            dot.textContent = String(i);
+          }
+        }
+        if (title) {
+          title.style.color = i === s ? '#0f172a' : (i < s ? '#15803d' : '#64748b');
+          title.style.fontWeight = i === s ? '700' : '600';
+        }
+      }
+      const line1 = document.getElementById('wizardLine1');
+      const line2 = document.getElementById('wizardLine2');
+      if (line1) line1.style.background = s > 1 ? '#86efac' : '#e2e8f0';
+      if (line2) line2.style.background = s > 2 ? '#86efac' : '#e2e8f0';
+      const lbl = document.getElementById('setupWizardStepLabel');
+      if (lbl) lbl.textContent = 'Step ' + s + ' of 3';
+      const backBtn = document.getElementById('setupWizardBackBtn');
+      const nextBtn = document.getElementById('setupWizardNextBtn');
+      const finishBtn = document.getElementById('setupWizardFinishBtn');
+      if (backBtn) backBtn.style.display = s > 1 ? 'inline-flex' : 'none';
+      if (nextBtn) nextBtn.style.display = s < 3 ? 'inline-flex' : 'none';
+      if (finishBtn) finishBtn.style.display = s === 3 ? 'inline-flex' : 'none';
+    }
+
+    function finishAdminSetup() {
+      const azureUrl = (document.getElementById('tenantAzureUrlInput')?.value || _tenantSetupData?.azureUrl || '').trim();
+      if (_tenantSetupData && !_tenantSetupData.isHomeTenant && azureUrl) {
+        try {
+          const targetOrigin = new URL(azureUrl).origin;
+          if (window.location.origin !== targetOrigin) {
+            window.location.replace(azureUrl + window.location.pathname + window.location.search);
+            return;
+          }
+        } catch (_) {}
+      }
+      closeAdminSetupModal();
+    }
+
     async function openAdminSetupModal() {
       const modal = document.getElementById('adminSetupModal');
       if (!modal) return;
+      setAdminWizardStep(1);
       modal.style.display = 'flex';
       try {
         const res = await fetch('/api/tenant-setup' + (activeTenantId ? '?tenantId=' + encodeURIComponent(activeTenantId) : ''));
