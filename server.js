@@ -390,12 +390,11 @@ app.get('/api/today-glance', async (req, res) => {
         return withRetry(fn, retries - 1, delayMs * 2);
       }
     };
-    const [schedRes, freeRes, mailRes, statsRes, bdayRes, userRes, prepRes] = await Promise.allSettled([
+    const [schedRes, freeRes, mailRes, statsRes, userRes, prepRes] = await Promise.allSettled([
       withRetry(() => graphService.getUserMeetings(userEmail, 'today', tz)),
       withRetry(() => graphService.findCommonFreeSlots([userEmail], 'today', 15, userEmail, false, tz)),
       withRetry(() => graphService.getRecentEmails(userEmail, 15)),
       withRetry(() => graphService.getWeeklyMeetingStats(userEmail, tz)),
-      withRetry(() => graphService.getTeamBirthdays(userEmail)),
       withRetry(() => graphService.resolveEmployeeEmails([userEmail])),
       withRetry(() => graphService.canUseMeetingPrep(userEmail)),
     ]);
@@ -404,7 +403,6 @@ app.get('/api/today-glance', async (req, res) => {
     const freeSlots = freeRes.status === 'fulfilled' ? (freeRes.value.freeSlots || []) : [];
     const emails = mailRes.status === 'fulfilled' ? (mailRes.value.emails || []) : [];
     const weeklyStats = statsRes.status === 'fulfilled' ? statsRes.value : null;
-    const birthdays = bdayRes.status === 'fulfilled' ? bdayRes.value : { todayBirthdays: [], upcomingBirthdays: [], nextBirthday: null };
     const userDisplayName = userRes.status === 'fulfilled' ? (userRes.value?.[0]?.displayName || '') : '';
     const canUsePrep = prepRes.status === 'fulfilled' ? Boolean(prepRes.value) : false;
 
@@ -430,7 +428,6 @@ app.get('/api/today-glance', async (req, res) => {
       upcomingMeetings: upcoming,
       completedMeetings: completed,
       weeklyStats,
-      birthdays,
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
