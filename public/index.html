@@ -1976,18 +1976,31 @@
               <h2 style="margin:0; font-size:18.5px; color:#0f172a; font-weight:700;">Set up Meeting Assistant in your Azure</h2>
               <p style="margin:4px 0 0; font-size:12.5px; color:#64748b;">Configure the backend infrastructure to enable AI-powered meeting &amp; email summaries for your organization.</p>
             </div>
-            <button type="button" onclick="closeAdminSetupModal()" style="border:1px solid #e2e8f0; background:#f8fafc; color:#475569; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:700; flex-shrink:0;">✕</button>
+            <button type="button" class="setup-btn-close" onclick="closeAdminSetupModal()" style="border:1px solid #e2e8f0; background:#f8fafc; color:#475569; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:700; flex-shrink:0;">✕</button>
           </div>
 
           <!-- Step 1 Panel -->
           <div id="setupStepPanel1" style="border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff;">
             <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:10px;">☁️ 1. Deploy &amp; Connect Your Azure</div>
-            <a id="deployToAzureLink" href="https://portal.azure.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none; margin-bottom:12px;">☁️ Deploy to Your Azure (1-Click)</a>
+            <a id="deployToAzureLink" class="setup-btn-azure" href="https://portal.azure.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none; margin-bottom:12px;">☁️ Deploy to Your Azure (1-Click)</a>
             <div style="font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Your Azure Web App URL</div>
-            <style>#tenantAzureUrlInput::placeholder { color: #94a3b8; opacity: 0.7; font-style: italic; }</style>
+            <style>
+              #tenantAzureUrlInput::placeholder { color: #94a3b8; opacity: 0.7; font-style: italic; }
+              #tenantAzureUrlInput:focus { border-color: #4f46e5 !important; box-shadow: 0 0 0 3px rgba(79,70,229,0.12); }
+              #adminSetupModal .setup-btn-close,
+              #adminSetupModal .setup-btn-azure,
+              #adminSetupModal .setup-btn-primary,
+              #adminSetupModal .setup-btn-secondary,
+              #adminSetupModal .setup-btn-success { transition: all 0.18s ease; }
+              #adminSetupModal .setup-btn-close:hover { background: #fee2e2 !important; color: #dc2626 !important; border-color: #fecaca !important; transform: scale(1.05); }
+              #adminSetupModal .setup-btn-azure:hover { background: #0369a1 !important; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(2,132,199,0.28); }
+              #adminSetupModal .setup-btn-primary:hover { background: #4338ca !important; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(79,70,229,0.28); }
+              #adminSetupModal .setup-btn-secondary:hover { background: #f1f5f9 !important; border-color: #94a3b8 !important; }
+              #adminSetupModal .setup-btn-success:hover { background: #15803d !important; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(22,163,74,0.28); }
+            </style>
             <div style="display:flex; gap:8px; align-items:center;">
               <input id="tenantAzureUrlInput" type="url" placeholder="e.g. https://your-company.azurewebsites.net" style="flex:1; min-width:0; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:12.5px; color:#0f172a; outline:none;" />
-              <button type="button" onclick="saveTenantAzureUrl()" style="padding:8px 14px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;">Save &amp; Connect</button>
+              <button type="button" class="setup-btn-primary" onclick="saveTenantAzureUrl()" style="padding:8px 14px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;">Save &amp; Connect</button>
             </div>
             <div id="tenantAzureUrlStatus" style="font-size:11.5px; color:#15803d; margin-top:5px; display:none;"></div>
             <details style="margin-top:10px;">
@@ -2019,7 +2032,7 @@
               <span id="tenantConsentBadge" style="display:none; padding:2px 9px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:11px; font-weight:700;">✓ Granted</span>
             </div>
             <div style="font-size:12.5px; color:#64748b; margin-bottom:12px; line-height:1.5;">Allow Meeting Assistant to read your team's calendar, free slots, and emails securely inside your Microsoft 365 tenant.</div>
-            <a id="grantAdminConsentLink" href="/auth/admin-consent" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:8px; background:#4f46e5; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none;">🔐 Grant Admin Consent (1-Click)</a>
+            <a id="grantAdminConsentLink" class="setup-btn-primary" href="/auth/admin-consent" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:8px; background:#4f46e5; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none;">🔐 Grant Admin Consent (1-Click)</a>
           </div>
 
           <!-- Step 3 Panel -->
@@ -2031,7 +2044,7 @@
             <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Run these PowerShell commands once if your team wants AI summaries of recorded Teams call transcripts:</div>
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:12px;">
               <pre id="tenantPsCmdPre" style="margin:0; font-family:Consolas,monospace; font-size:11px; color:#1e293b; white-space:pre-wrap; word-break:break-all; flex:1;"></pre>
-              <button type="button" onclick="copyTenantPsCmd(this)" style="padding:5px 10px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0;">📋 Copy Command</button>
+              <button type="button" class="setup-btn-secondary" onclick="copyTenantPsCmd(this)" style="padding:5px 10px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0;">📋 Copy Command</button>
             </div>
             <div style="padding:9px 12px; border-radius:9px; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; font-size:12px; font-weight:600;">
               ✓ Once completed, all employees in your company go straight to the AI Chat Assistant.
@@ -2043,9 +2056,9 @@
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px; border-top:1px solid #f1f5f9;">
           <span id="setupWizardStepLabel" style="font-size:12px; font-weight:600; color:#64748b;">Step 1 of 3</span>
           <div style="display:flex; align-items:center; gap:8px;">
-            <button id="setupWizardBackBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep - 1)" style="display:none; padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer;">← Back</button>
-            <button id="setupWizardNextBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep + 1)" style="padding:8px 18px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">Next →</button>
-            <button id="setupWizardFinishBtn" type="button" onclick="finishAdminSetup()" style="display:none; padding:8px 18px; border-radius:8px; border:none; background:#16a34a; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">✓ Finish Setup</button>
+            <button id="setupWizardBackBtn" class="setup-btn-secondary" type="button" onclick="setAdminWizardStep(_adminWizardStep - 1)" style="display:none; padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer;">← Back</button>
+            <button id="setupWizardNextBtn" class="setup-btn-primary" type="button" onclick="setAdminWizardStep(_adminWizardStep + 1)" style="padding:8px 18px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">Next →</button>
+            <button id="setupWizardFinishBtn" class="setup-btn-success" type="button" onclick="finishAdminSetup()" style="display:none; padding:8px 18px; border-radius:8px; border:none; background:#16a34a; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">✓ Finish Setup</button>
           </div>
         </div>
       </div>
