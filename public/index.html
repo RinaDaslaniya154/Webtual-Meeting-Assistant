@@ -1932,97 +1932,118 @@
 
   <!-- First-Time Admin Setup Modal (Multi-Tenant / Customer Azure) -->
   <div id="adminSetupModal" style="display:none; position:fixed; inset:0; z-index:9500; background:rgba(15,23,42,0.45); backdrop-filter:blur(3px); align-items:center; justify-content:center; padding:20px;">
-    <div style="max-width:620px; width:100%; background:#ffffff; border:1px solid #e2e8f0; border-radius:18px; padding:24px 26px; box-shadow:0 24px 55px rgba(15,23,42,0.18); max-height:90vh; overflow-y:auto;">
-      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px;">
+    <div style="max-width:780px; width:100%; background:#ffffff; border:1px solid #e2e8f0; border-radius:20px; box-shadow:0 24px 55px rgba(15,23,42,0.18); max-height:90vh; overflow:hidden; display:flex; flex-wrap:wrap;">
+      <!-- Left Vertical Stepper Sidebar -->
+      <div style="width:245px; flex-shrink:0; background:#f5f7ff; border-right:1px solid #e2e8f0; padding:24px 20px; display:flex; flex-direction:column; justify-content:space-between; gap:18px;">
         <div>
-          <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; background:#fef3c7; color:#b45309; font-size:11px; font-weight:700; margin-bottom:6px;">First-Time Admin Setup</span>
-          <h2 style="margin:0; font-size:18.5px; color:#0f172a; font-weight:700;">Welcome! Set up Meeting Assistant in your Azure</h2>
-          <p style="margin:4px 0 0; font-size:12.5px; color:#64748b;">Configure the backend infrastructure to enable AI-powered meeting &amp; email summaries for your organization.</p>
+          <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; background:#fef3c7; color:#b45309; font-size:11px; font-weight:700; margin-bottom:20px;">First-Time Admin Setup</span>
+          <div style="display:flex; flex-direction:column; gap:2px;">
+            <button type="button" onclick="setAdminWizardStep(1)" style="display:flex; align-items:flex-start; gap:10px; background:none; border:none; padding:4px 0; cursor:pointer; font-family:inherit; text-align:left;">
+              <span id="wizardDot1" style="width:24px; height:24px; border-radius:50%; background:#4f46e5; color:#ffffff; font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">1</span>
+              <span>
+                <span id="wizardTitle1" style="display:block; font-size:13px; font-weight:700; color:#0f172a;">Deploy Azure</span>
+                <span style="display:block; font-size:11px; color:#64748b; margin-top:1px;">Web App &amp; Azure OpenAI</span>
+              </span>
+            </button>
+            <div id="wizardLine1" style="width:2px; height:20px; background:#e2e8f0; margin-left:11px; border-radius:2px;"></div>
+            <button type="button" onclick="setAdminWizardStep(2)" style="display:flex; align-items:flex-start; gap:10px; background:none; border:none; padding:4px 0; cursor:pointer; font-family:inherit; text-align:left;">
+              <span id="wizardDot2" style="width:24px; height:24px; border-radius:50%; background:#e2e8f0; color:#64748b; font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">2</span>
+              <span>
+                <span id="wizardTitle2" style="display:block; font-size:13px; font-weight:600; color:#64748b;">M365 Permissions</span>
+                <span style="display:block; font-size:11px; color:#64748b; margin-top:1px;">Grant Graph consent</span>
+              </span>
+            </button>
+            <div id="wizardLine2" style="width:2px; height:20px; background:#e2e8f0; margin-left:11px; border-radius:2px;"></div>
+            <button type="button" onclick="setAdminWizardStep(3)" style="display:flex; align-items:flex-start; gap:10px; background:none; border:none; padding:4px 0; cursor:pointer; font-family:inherit; text-align:left;">
+              <span id="wizardDot3" style="width:24px; height:24px; border-radius:50%; background:#e2e8f0; color:#64748b; font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">3</span>
+              <span>
+                <span id="wizardTitle3" style="display:block; font-size:13px; font-weight:600; color:#64748b;">Transcript (Optional)</span>
+                <span style="display:block; font-size:11px; color:#64748b; margin-top:1px;">Teams call policy</span>
+              </span>
+            </button>
+          </div>
         </div>
-        <button type="button" onclick="closeAdminSetupModal()" style="border:1px solid #e2e8f0; background:#f8fafc; color:#475569; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:700; flex-shrink:0;">✕</button>
-      </div>
-
-      <!-- 3-Step Wizard Progress Stepper -->
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:14px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
-        <button type="button" onclick="setAdminWizardStep(1)" style="display:flex; align-items:center; gap:7px; background:none; border:none; padding:0; cursor:pointer; font-family:inherit;">
-          <span id="wizardDot1" style="width:22px; height:22px; border-radius:50%; background:#4f46e5; color:#ffffff; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center;">1</span>
-          <span id="wizardTitle1" style="font-size:12px; font-weight:700; color:#0f172a;">Deploy Azure</span>
-        </button>
-        <div id="wizardLine1" style="flex:1; height:2px; background:#e2e8f0; border-radius:2px;"></div>
-        <button type="button" onclick="setAdminWizardStep(2)" style="display:flex; align-items:center; gap:7px; background:none; border:none; padding:0; cursor:pointer; font-family:inherit;">
-          <span id="wizardDot2" style="width:22px; height:22px; border-radius:50%; background:#e2e8f0; color:#64748b; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center;">2</span>
-          <span id="wizardTitle2" style="font-size:12px; font-weight:600; color:#64748b;">M365 Permissions</span>
-        </button>
-        <div id="wizardLine2" style="flex:1; height:2px; background:#e2e8f0; border-radius:2px;"></div>
-        <button type="button" onclick="setAdminWizardStep(3)" style="display:flex; align-items:center; gap:7px; background:none; border:none; padding:0; cursor:pointer; font-family:inherit;">
-          <span id="wizardDot3" style="width:22px; height:22px; border-radius:50%; background:#e2e8f0; color:#64748b; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center;">3</span>
-          <span id="wizardTitle3" style="font-size:12px; font-weight:600; color:#64748b;">Transcript (Optional)</span>
-        </button>
-      </div>
-
-      <!-- Step 1 Panel -->
-      <div id="setupStepPanel1" style="border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff; margin-bottom:14px;">
-        <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:8px;">☁️ 1. Deploy &amp; Connect Your Azure</div>
-        <a id="deployToAzureLink" href="https://portal.azure.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none; margin-bottom:12px;">☁️ Deploy to Your Azure (1-Click)</a>
-        <div style="font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Your Azure Web App URL</div>
-        <style>#tenantAzureUrlInput::placeholder { color: #94a3b8; opacity: 0.7; font-style: italic; }</style>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <input id="tenantAzureUrlInput" type="url" placeholder="e.g. https://your-company-meeting.azurewebsites.net" style="flex:1; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:12.5px; color:#0f172a; outline:none;" />
-          <button type="button" onclick="saveTenantAzureUrl()" style="padding:8px 14px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;">Save &amp; Connect</button>
-        </div>
-        <div id="tenantAzureUrlStatus" style="font-size:11.5px; color:#15803d; margin-top:5px; display:none;"></div>
-        <details style="margin-top:10px;">
-          <summary style="font-size:11.5px; font-weight:600; color:#4f46e5; cursor:pointer; user-select:none; outline:none;">❓ How to get Client ID, Secret &amp; this URL?</summary>
-          <ol style="margin:6px 0 0; padding:8px 12px 8px 26px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; font-size:11.5px; color:#475569; line-height:1.55;">
-            <li>In Azure Portal → <strong>Microsoft Entra ID → App registrations → + New registration</strong>, create an app, copy <strong>Application (client) ID</strong>, and under <strong>Certificates &amp; secrets → + New client secret</strong> copy its <strong>Value</strong>.</li>
-            <li>In <strong>API permissions → Microsoft Graph (Application)</strong>, add <code>Calendars.ReadWrite</code>, <code>Mail.ReadWrite</code>, <code>User.Read.All</code> &amp; <code>OnlineMeetings.Read.All</code>.</li>
-            <li>Click <strong>"Deploy to Your Azure (1-Click)"</strong> and fill in the Azure form:
-              <ul style="margin:4px 0 4px; padding-left:16px; list-style-type:disc; color:#475569;">
-                <li><strong>Resource group:</strong> Select existing or click <em>Create new</em> (e.g., <code>rg-meeting-assistant</code>)</li>
-                <li><strong>Web App Name:</strong> Any unique lowercase name (e.g., <code>company-meeting-app</code>)</li>
-                <li><strong>Location / Open Ai Location / Tenant Id:</strong> Keep default values as-is</li>
-                <li><strong>Client Id &amp; Client Secret:</strong> Paste the values copied in Step 1 above</li>
-                <li><strong>Default Organizer Email:</strong> Valid M365 email (e.g., <code>admin@company.com</code>)</li>
-                <li>Click <strong>Review + create → Create</strong> and wait 3–5 minutes.</li>
-              </ul>
-            </li>
-            <li>Click <strong>"Outputs"</strong> on the left menu → copy <strong>"webAppUrl"</strong> (or Web App → Overview → Default domain).</li>
-            <li>Paste that <code>https://...</code> URL above and click <strong>"Save &amp; Connect"</strong>.</li>
-          </ol>
-          <img src="/azure-outputs-guide.jpg" alt="Where to copy webAppUrl in Azure Outputs" style="width:100%; border-radius:8px; border:1px solid #cbd5e1; margin-top:8px; display:block;" />
-        </details>
-      </div>
-
-      <!-- Step 2 Panel -->
-      <div id="setupStepPanel2" style="display:none; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff; margin-bottom:14px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-          <div style="font-size:13.5px; font-weight:700; color:#0f172a;">🔑 2. Approve Microsoft 365 Permissions</div>
-          <span id="tenantConsentBadge" style="display:none; padding:2px 9px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:11px; font-weight:700;">✓ Granted</span>
-        </div>
-        <div style="font-size:12.5px; color:#64748b; margin-bottom:12px; line-height:1.5;">Allow Meeting Assistant to read your team's calendar, free slots, and emails securely inside your Microsoft 365 tenant.</div>
-        <a id="grantAdminConsentLink" href="/auth/admin-consent" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:8px; background:#4f46e5; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none;">🔐 Grant Admin Consent (1-Click)</a>
-      </div>
-
-      <!-- Step 3 Panel -->
-      <div id="setupStepPanel3" style="display:none; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff; margin-bottom:14px;">
-        <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:6px;">🎙️ 3. Enable Call Transcript Summary (Optional)</div>
-        <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Run these PowerShell commands once if your team wants AI summaries of recorded Teams call transcripts:</div>
-        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:12px;">
-          <pre id="tenantPsCmdPre" style="margin:0; font-family:Consolas,monospace; font-size:11px; color:#1e293b; white-space:pre-wrap; word-break:break-all; flex:1;"></pre>
-          <button type="button" onclick="copyTenantPsCmd(this)" style="padding:5px 10px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0;">📋 Copy Command</button>
-        </div>
-        <div style="padding:9px 12px; border-radius:9px; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; font-size:12px; font-weight:600;">
-          ✓ Once completed, all employees in your company go straight to the AI Chat Assistant.
+        <div style="padding:8px 11px; border-radius:9px; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; font-size:11.5px; font-weight:600; line-height:1.4;">
+          🔒 100% Customer-Owned Azure
         </div>
       </div>
 
-      <!-- Wizard Footer Navigation -->
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px;">
-        <span id="setupWizardStepLabel" style="font-size:12px; font-weight:600; color:#64748b;">Step 1 of 3</span>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <button id="setupWizardBackBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep - 1)" style="display:none; padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer;">← Back</button>
-          <button id="setupWizardNextBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep + 1)" style="padding:8px 18px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">Next →</button>
-          <button id="setupWizardFinishBtn" type="button" onclick="finishAdminSetup()" style="display:none; padding:8px 18px; border-radius:8px; border:none; background:#16a34a; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">✓ Finish Setup</button>
+      <!-- Right Main Content Area -->
+      <div style="flex:1; min-width:300px; padding:24px 26px; overflow-y:auto; max-height:90vh; display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+        <div>
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px;">
+            <div>
+              <h2 style="margin:0; font-size:18.5px; color:#0f172a; font-weight:700;">Set up Meeting Assistant in your Azure</h2>
+              <p style="margin:4px 0 0; font-size:12.5px; color:#64748b;">Configure the backend infrastructure to enable AI-powered meeting &amp; email summaries for your organization.</p>
+            </div>
+            <button type="button" onclick="closeAdminSetupModal()" style="border:1px solid #e2e8f0; background:#f8fafc; color:#475569; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:700; flex-shrink:0;">✕</button>
+          </div>
+
+          <!-- Step 1 Panel -->
+          <div id="setupStepPanel1" style="border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff;">
+            <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:10px;">☁️ 1. Deploy &amp; Connect Your Azure</div>
+            <a id="deployToAzureLink" href="https://portal.azure.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:8px; background:#0284c7; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none; margin-bottom:12px;">☁️ Deploy to Your Azure (1-Click)</a>
+            <div style="font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Your Azure Web App URL</div>
+            <style>#tenantAzureUrlInput::placeholder { color: #94a3b8; opacity: 0.7; font-style: italic; }</style>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input id="tenantAzureUrlInput" type="url" placeholder="e.g. https://your-company-meeting.azurewebsites.net" style="flex:1; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:12.5px; color:#0f172a; outline:none;" />
+              <button type="button" onclick="saveTenantAzureUrl()" style="padding:8px 14px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;">Save &amp; Connect</button>
+            </div>
+            <div id="tenantAzureUrlStatus" style="font-size:11.5px; color:#15803d; margin-top:5px; display:none;"></div>
+            <details style="margin-top:10px;">
+              <summary style="font-size:11.5px; font-weight:600; color:#4f46e5; cursor:pointer; user-select:none; outline:none;">❓ How to get Client ID, Secret &amp; this URL?</summary>
+              <ol style="margin:6px 0 0; padding:8px 12px 8px 26px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; font-size:11.5px; color:#475569; line-height:1.55;">
+                <li>In Azure Portal → <strong>Microsoft Entra ID → App registrations → + New registration</strong>, create an app, copy <strong>Application (client) ID</strong>, and under <strong>Certificates &amp; secrets → + New client secret</strong> copy its <strong>Value</strong>.</li>
+                <li>In <strong>API permissions → Microsoft Graph (Application)</strong>, add <code>Calendars.ReadWrite</code>, <code>Mail.ReadWrite</code>, <code>User.Read.All</code> &amp; <code>OnlineMeetings.Read.All</code>.</li>
+                <li>Click <strong>"Deploy to Your Azure (1-Click)"</strong> and fill in the Azure form:
+                  <ul style="margin:4px 0 4px; padding-left:16px; list-style-type:disc; color:#475569;">
+                    <li><strong>Resource group:</strong> Select existing or click <em>Create new</em> (e.g., <code>rg-meeting-assistant</code>)</li>
+                    <li><strong>Web App Name:</strong> Any unique lowercase name (e.g., <code>company-meeting-app</code>)</li>
+                    <li><strong>Location / Open Ai Location / Tenant Id:</strong> Keep default values as-is</li>
+                    <li><strong>Client Id &amp; Client Secret:</strong> Paste the values copied in Step 1 above</li>
+                    <li><strong>Default Organizer Email:</strong> Valid M365 email (e.g., <code>admin@company.com</code>)</li>
+                    <li>Click <strong>Review + create → Create</strong> and wait 3–5 minutes.</li>
+                  </ul>
+                </li>
+                <li>Click <strong>"Outputs"</strong> on the left menu → copy <strong>"webAppUrl"</strong> (or Web App → Overview → Default domain).</li>
+                <li>Paste that <code>https://...</code> URL above and click <strong>"Save &amp; Connect"</strong>.</li>
+              </ol>
+              <img src="/azure-outputs-guide.jpg" alt="Where to copy webAppUrl in Azure Outputs" style="width:100%; border-radius:8px; border:1px solid #cbd5e1; margin-top:8px; display:block;" />
+            </details>
+          </div>
+
+          <!-- Step 2 Panel -->
+          <div id="setupStepPanel2" style="display:none; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+              <div style="font-size:13.5px; font-weight:700; color:#0f172a;">🔑 2. Approve Microsoft 365 Permissions</div>
+              <span id="tenantConsentBadge" style="display:none; padding:2px 9px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:11px; font-weight:700;">✓ Granted</span>
+            </div>
+            <div style="font-size:12.5px; color:#64748b; margin-bottom:12px; line-height:1.5;">Allow Meeting Assistant to read your team's calendar, free slots, and emails securely inside your Microsoft 365 tenant.</div>
+            <a id="grantAdminConsentLink" href="/auth/admin-consent" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:8px; background:#4f46e5; color:#ffffff; font-size:12.5px; font-weight:700; text-decoration:none;">🔐 Grant Admin Consent (1-Click)</a>
+          </div>
+
+          <!-- Step 3 Panel -->
+          <div id="setupStepPanel3" style="display:none; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; background:#fafbff;">
+            <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:6px;">🎙️ 3. Enable Call Transcript Summary (Optional)</div>
+            <div style="font-size:12px; color:#64748b; margin-bottom:8px;">Run these PowerShell commands once if your team wants AI summaries of recorded Teams call transcripts:</div>
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:12px;">
+              <pre id="tenantPsCmdPre" style="margin:0; font-family:Consolas,monospace; font-size:11px; color:#1e293b; white-space:pre-wrap; word-break:break-all; flex:1;"></pre>
+              <button type="button" onclick="copyTenantPsCmd(this)" style="padding:5px 10px; border-radius:7px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0;">📋 Copy Command</button>
+            </div>
+            <div style="padding:9px 12px; border-radius:9px; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d; font-size:12px; font-weight:600;">
+              ✓ Once completed, all employees in your company go straight to the AI Chat Assistant.
+            </div>
+          </div>
+        </div>
+
+        <!-- Wizard Footer Navigation -->
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px; border-top:1px solid #f1f5f9;">
+          <span id="setupWizardStepLabel" style="font-size:12px; font-weight:600; color:#64748b;">Step 1 of 3</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button id="setupWizardBackBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep - 1)" style="display:none; padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer;">← Back</button>
+            <button id="setupWizardNextBtn" type="button" onclick="setAdminWizardStep(_adminWizardStep + 1)" style="padding:8px 18px; border-radius:8px; border:none; background:#4f46e5; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">Next →</button>
+            <button id="setupWizardFinishBtn" type="button" onclick="finishAdminSetup()" style="display:none; padding:8px 18px; border-radius:8px; border:none; background:#16a34a; color:#ffffff; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;">✓ Finish Setup</button>
+          </div>
         </div>
       </div>
     </div>
