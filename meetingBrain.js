@@ -318,7 +318,7 @@ class MeetingBrain {
         : rawEmps.map((s) => (/^(me|mine|myself|self)$/i.test(s) ? organizerEmail : s));
       const resolved = await graphService.resolveEmployeeEmails(normalizedEmps);
       if (!resolved.length) {
-        return { reply: `🔍 Please specify valid employee names (e.g., Rina Patel, Gaurav Vaniya).` };
+        return { reply: `🔍 Please specify valid employee names (e.g., Alex, Priya).` };
       }
       const emails = resolved.map((r) => r.mail);
       const res = await graphService.findCommonFreeSlots(emails, 'today', 15, organizerEmail, false, tz);
@@ -342,7 +342,7 @@ class MeetingBrain {
         : rawEmps.map((s) => (/^(me|mine|myself|self)$/i.test(s) ? organizerEmail : s));
       const resolved = await graphService.resolveEmployeeEmails(normalizedEmps);
       if (!resolved.length) {
-        return { reply: `🔍 Please specify valid employee names (e.g., Rina, Bhargav, Amit).` };
+        return { reply: `🔍 Please specify valid employee names (e.g., Alex, Priya).` };
       }
       const emails = resolved.map((r) => r.mail);
       const names = resolved.map((r) => r.displayName);
@@ -704,7 +704,7 @@ class MeetingBrain {
       const status = fastErr.response?.status;
       if (status === 403 || status === 401) {
         return {
-          reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for \`Webtual-Meeting-Assistant\`. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
+          reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for **Meeting Assistant**. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
         };
       }
     }
@@ -751,7 +751,7 @@ Rules:
             const errMsg = toolErr.response?.data?.error?.message || toolErr.message;
             if (status === 403 || status === 401) {
               return {
-                reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for \`Webtual-Meeting-Assistant\`. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
+                reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for **Meeting Assistant**. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
               };
             }
             return { reply: `⚠️ **Graph API Error:** ${errMsg}` };
@@ -801,7 +801,7 @@ Rules:
               const msg = toolErr.response?.data?.error?.message || toolErr.message;
               if (status === 403 || status === 401) {
                 return {
-                  reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for \`Webtual-Meeting-Assistant\`. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
+                  reply: `🔐 **Microsoft Graph Permission Pending (${status}):** Admin Consent is not granted yet for **Meeting Assistant**. Please ask your CEO/Admin to click **Accept** on the Admin Consent link.`,
                 };
               }
               return { reply: `⚠️ **Graph API Error:** ${msg}` };
@@ -991,7 +991,7 @@ Rules:
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }) + ' | Webtual Technologies';
+    }) + ' | Meeting Assistant';
 
     if (!emails.length) {
       return { mode, range, dateLabel, priorityGroups: [], actionList: [], sections: [], items: [] };
@@ -1163,7 +1163,7 @@ ${JSON.stringify(compact)}`;
 
   async generateEmailReply({ fromName = '', fromEmail = '', subject = '', snippet = '', summary = '', action = '', userName = '', tone = 'professional' }) {
     const senderFirst = (fromName || fromEmail.split('@')[0] || 'there').split(/\s+/)[0];
-    const myName = (userName || '').trim() || 'Rina Patel';
+    const myName = (userName || '').trim() || 'Team Member';
     const replySubject = /^re:/i.test(subject) ? subject : `Re: ${subject || 'Follow-up'}`;
 
     const prompt = `Draft a concise, polite, ready-to-send email reply body (no Subject line, just the email body).
