@@ -1613,6 +1613,26 @@ class GraphService {
       });
     return { year: y, month: m, timeZone: iana, events };
   }
+
+  async getOrganizationName() {
+    if (!this.isConfigured) return 'Meeting Assistant';
+    const ctx = tenantStorage.getStore();
+    const cacheKey = (ctx && ctx.tenantId) || process.env.TENANT_ID || 'default';
+    if (!this._orgNameCache) this._orgNameCache = new Map();
+    if (this._orgNameCache.has(cacheKey)) return this._orgNameCache.get(cacheKey);
+    try {
+      const token = await this.getGraphToken();
+      const res = await axios.get('https://graph.microsoft.com/v1.0/organization?$select=displayName', {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 4000,
+      });
+      const name = String(res.data?.value?.[0]?.displayName || '').trim() || 'Meeting Assistant';
+      this._orgNameCache.set(cacheKey, name);
+      return name;
+    } catch (_) {
+      return 'Meeting Assistant';
+    }
+  }
 }
 
 module.exports = new GraphService();

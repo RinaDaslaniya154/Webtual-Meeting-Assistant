@@ -985,13 +985,14 @@ Rules:
   async summarizeImportantEmails(userEmail, userName = '', range = 'today') {
     const firstName = this._getFirstName(userName, userEmail);
     const { mode, emails } = await graphService.getRecentEmails(userEmail, 30);
+    const orgName = await graphService.getOrganizationName().catch(() => 'Meeting Assistant');
     const dateLabel = new Date().toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }) + ' | Meeting Assistant';
+    }) + ' | ' + (orgName || 'Meeting Assistant');
 
     if (!emails.length) {
       return { mode, range, dateLabel, priorityGroups: [], actionList: [], sections: [], items: [] };
