@@ -1901,7 +1901,12 @@
       </select>
       <button class="icon-btn" id="adminSetupBtn" onclick="openAdminSetupModal()" title="Organization & Azure Setup">⚙️ Setup</button>
       <button class="icon-btn" id="clearChatBtn" onclick="clearChatHistory()" title="Clear saved chat history">🗑️ Clear Chat</button>
-      <button class="icon-btn" id="topRefreshBtn" onclick="refreshAppData(this)" title="Refresh live data">🔄 Refresh</button>
+      <style>
+        @keyframes wmaSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        #topRefreshBtn { display: inline-flex; align-items: center; gap: 5px; }
+        #topRefreshBtn.is-refreshing .refresh-spin-ico { animation: wmaSpin 0.75s linear infinite; color: #4f46e5; }
+      </style>
+      <button class="icon-btn" id="topRefreshBtn" onclick="refreshAppData(this)" title="Refresh live data"><svg class="refresh-spin-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg><span>Refresh</span></button>
       <div id="topUserAvatar"
         style="display:none; width:32px; height:32px; border-radius:50%; overflow:hidden; border:2px solid #c7d2fe; background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; font-size:11.5px; font-weight:700; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(79,70,229,0.18);"
         title=""></div>
@@ -4659,7 +4664,8 @@
       if (!btn || btn.dataset.busy === '1') return;
       btn.dataset.busy = '1';
       btn.disabled = true;
-      btn.textContent = '⏳ Refreshing...';
+      btn.classList.add('is-refreshing');
+      const startedAt = Date.now();
       try {
         const tasks = [];
         if (typeof loadTodayGlance === 'function') tasks.push(loadTodayGlance());
@@ -4668,17 +4674,13 @@
           tasks.push(loadEmailSummary());
         }
         await Promise.allSettled(tasks);
-        btn.textContent = '✓ Updated';
-        setTimeout(() => {
-          btn.textContent = '🔄 Refresh';
-          btn.disabled = false;
-          btn.dataset.busy = '0';
-        }, 1400);
-      } catch (_) {
-        btn.textContent = '🔄 Refresh';
+      } catch (_) {}
+      const remaining = Math.max(0, 650 - (Date.now() - startedAt));
+      setTimeout(() => {
+        btn.classList.remove('is-refreshing');
         btn.disabled = false;
         btn.dataset.busy = '0';
-      }
+      }, remaining);
     }
 
   </script>
